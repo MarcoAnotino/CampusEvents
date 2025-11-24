@@ -1,0 +1,484 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/event_provider.dart';
+import '../../providers/registration_provider.dart';
+import '../../models/event_model.dart';
+
+class EventDetailScreen extends StatefulWidget {
+  const EventDetailScreen({
+    super.key,                // ← mejora el warning del key
+    required this.eventId,
+  });
+
+  final String eventId;
+
+  @override
+  State<EventDetailScreen> createState() => _EventDetailScreenState();
+}
+
+class _EventDetailScreenState extends State<EventDetailScreen> {
+
+  bool _isRegistered = false;
+  bool _checkingRegistration = true;
+
+  bool hasValidImage(String? url) {
+    if (url == null) return false;
+    final t = url.trim();
+    if (t.isEmpty) return false;
+    if (t.toLowerCase() == 'null') return false;
+    return true;
+  }
+
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<RegistrationProvider>().clearError();
+      _loadEventAndCheckRegistration();
+    });
+  }
+
+
+  Future<void> _loadEventAndCheckRegistration() async {
+    // Guardas las referencias a los providers ANTES del await
+    final eventProvider = context.read<EventProvider>();
+    final authProvider = context.read<AuthProvider>();
+    final registrationProvider = context.read<RegistrationProvider>();
+
+    // Cargar evento
+    await eventProvider.fetchEventById(widget.eventId);
+
+    bool isRegistered = false;
+
+    if (authProvider.currentUser != null) {
+      isRegistered = await registrationProvider.isUserRegisteredToEvent(
+        authProvider.currentUser!.uid,
+        widget.eventId,
+      );
+    }
+
+    // Proteger uso de setState después de async
+    if (!mounted) return;
+
+    setState(() {
+      _isRegistered = isRegistered;
+      _checkingRegistration = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Consumer<EventProvider>(
+        builder: (context, eventProvider, _) {
+          if (eventProvider.isLoading) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (eventProvider.selectedEvent == null) {
+            return const Center(
+              child: Text('Evento no encontrado'),
+            );
+          }
+
+          final event = eventProvider.selectedEvent!;
+          final dateFormat = DateFormat('EEEE, d MMMM yyyy', 'es_ES');
+          final capacityPercentage = event.capacidad > 0
+              ? event.asistentes / event.capacidad
+              : 0.0;
+
+          final isFull = event.asistentes >= event.capacidad;
+
+          return CustomScrollView(
+            slivers: [
+              // App Bar con imagen
+              SliverAppBar(
+                expandedHeight: 250,
+                pinned: true,
+                flexibleSpace: FlexibleSpaceBar(
+                  background: Container(
+                    color: Colors.blue.shade100,
+                    child: hasValidImage(event.imagen)
+                        ? Image.network(
+                      event.imagen!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Icon(
+                          Icons.image_not_supported,
+                          size: 100,
+                          color: Colors.blue.shade300,
+                        );
+                      },
+                    )
+                        : Icon(
+                      Icons.image_not_supported,
+                      size: 100,
+                      color: Colors.blue.shade300,
+                    ),
+                  ),
+                ),
+              ),
+
+              // Contenido
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Categoría
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade100,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          event.categoria,
+                          style: TextStyle(
+                            color: Colors.blue.shade700,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      // Título
+                      Text(
+                        event.titulo,
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      // Detalles principales
+                      _buildDetailItem(
+                        icon: Icons.calendar_today_outlined,
+                        label: 'Fecha',
+                        value: dateFormat.format(event.fecha),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildDetailItem(
+                        icon: Icons.access_time_outlined,
+                        label: 'Hora',
+                        value: event.hora,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildDetailItem(
+                        icon: Icons.location_on_outlined,
+                        label: 'Ubicación',
+                        value: event.ubicacion,
+                      ),
+                      const SizedBox(height: 24),
+                      // Capacidad
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Capacidad',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              Text(
+                                '${event.asistentes}/${event.capacidad}',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: LinearProgressIndicator(
+                              value: capacityPercentage.clamp(0.0, 1.0),
+                              minHeight: 8,
+                              backgroundColor: Colors.grey.shade300,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                isFull
+                                    ? Colors.red.shade500
+                                    : Colors.green.shade500,
+                              ),
+                            ),
+                          ),
+                          if (isFull)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8.0),
+                              child: Text(
+                                'Este evento está lleno',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.red.shade500,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      // Descripción
+                      const Text(
+                        'Descripción',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        event.descripcion,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          height: 1.6,
+                          color: Colors.grey,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      // Botón de registro
+                      if (!_checkingRegistration) ...[
+                        Consumer<RegistrationProvider>(
+                          builder: (context, registrationProvider, _) {
+                            return Column(
+                              children: [
+                                if (registrationProvider.errorMessage != null)
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.red.shade100,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.error_outline,
+                                          color: Colors.red.shade700,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            registrationProvider
+                                                .errorMessage!,
+                                            style: TextStyle(
+                                              color: Colors.red.shade700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                if (registrationProvider.errorMessage != null)
+                                  const SizedBox(height: 16),
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 56,
+                                  child: ElevatedButton(
+                                    onPressed: _isRegistered ||
+                                        isFull ||
+                                        registrationProvider.isLoading
+                                        ? null
+                                        : () async {
+                                      final authProvider = context.read<AuthProvider>();
+                                      final eventProvider = context.read<EventProvider>();
+
+                                      if (authProvider.currentUser == null) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content:
+                                            Text('Debes iniciar sesión para registrarte'),
+                                          ),
+                                        );
+                                        return;
+                                      }
+
+                                      final success =
+                                      await registrationProvider.registerToEvent(
+                                        authProvider.currentUser!.uid,
+                                        widget.eventId,
+                                      );
+
+                                      if (!mounted) return;
+
+                                      if (success) {
+                                        await eventProvider.fetchEventById(widget.eventId);
+
+                                        if (!mounted) return;
+
+                                        setState(() {
+                                          _isRegistered = true;
+                                        });
+
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              '¡Te has registrado exitosamente!',
+                                            ),
+                                            backgroundColor: Colors.green,
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _isRegistered
+                                          ? Colors.grey
+                                          : isFull
+                                          ? Colors.red.shade700
+                                          : Colors.blue.shade700,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    child: registrationProvider.isLoading
+                                        ? const SizedBox(
+                                      height: 24,
+                                      width: 24,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor: AlwaysStoppedAnimation<Color>(
+                                          Colors.white,
+                                        ),
+                                      ),
+                                    )
+                                        : Text(
+                                      _isRegistered
+                                          ? 'Ya estás registrado'
+                                          : isFull
+                                          ? 'Evento Lleno'
+                                          : 'Registrarse',
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (_isRegistered) ...[
+                                  const SizedBox(height: 12),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    height: 56,
+                                    child: OutlinedButton(
+                                      onPressed: registrationProvider.isLoading
+                                          ? null
+                                          : () async {
+                                        final authProvider = context.read<AuthProvider>();
+                                        final eventProvider = context.read<EventProvider>();
+
+                                        final success =
+                                        await registrationProvider.cancelRegistration(
+                                          authProvider.currentUser!.uid,
+                                          widget.eventId,
+                                        );
+
+                                        if (!mounted) return;
+
+                                        if (success) {
+                                          await eventProvider.fetchEventById(widget.eventId);
+
+                                          if (!mounted) return;
+
+                                          setState(() {
+                                            _isRegistered = false;
+                                          });
+
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('Registro cancelado'),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      style: OutlinedButton.styleFrom(
+                                        side: BorderSide(
+                                          color: Colors.red.shade700,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Cancelar Registro',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.red.shade700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                      const SizedBox(height: 32),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildDetailItem({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          icon,
+          size: 20,
+          color: Colors.blue.shade700,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,231 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/event_provider.dart';
+import '../../widgets/event_card.dart';
+
+class MyEventsScreen extends StatefulWidget {
+  const MyEventsScreen({Key? key}) : super(key: key);
+
+  @override
+  State<MyEventsScreen> createState() => _MyEventsScreenState();
+}
+
+class _MyEventsScreenState extends State<MyEventsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final authProvider = context.read<AuthProvider>();
+      if (authProvider.currentUser != null) {
+        context
+            .read<EventProvider>()
+            .fetchUserEvents(authProvider.currentUser!.uid);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Mis Eventos'),
+        centerTitle: true,
+        elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: () {
+              context.push('/create-event');
+            },
+          ),
+        ],
+      ),
+      body: Consumer<EventProvider>(
+        builder: (context, eventProvider, _) {
+          if (eventProvider.isLoading) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (eventProvider.errorMessage != null) {
+            return Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 64,
+                    color: Colors.red.shade400,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Ocurrió un error al cargar tus eventos.',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Colors.grey.shade800,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    eventProvider.errorMessage!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      final auth = context.read<AuthProvider>().currentUser;
+                      if (auth != null) {
+                        eventProvider.fetchUserEvents(auth.uid);
+                      }
+                    },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blue.shade700,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          if (eventProvider.userEvents.isEmpty) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.event_busy,
+                    size: 64,
+                    color: Colors.grey.shade400,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No tienes eventos creados',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: () {
+                      context.push('/create-event');
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blue.shade700,
+                    ),
+                    child: const Text('Crear Evento'),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                children: [
+                  ...eventProvider.userEvents.map(
+                        (event) => Padding(
+                      padding: const EdgeInsets.only(bottom: 16.0),
+                      child: Stack(
+                        children: [
+                          EventCard(
+                            event: event,
+                            onTap: () {
+                              context.push('/event-detail/${event.id}');
+                            },
+                          ),
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: PopupMenuButton(
+                              itemBuilder: (context) => [
+                                PopupMenuItem(
+                                  child: const Text('Editar'),
+                                  onTap: () {
+                                    // TODO: Implementar edición
+                                  },
+                                ),
+                                PopupMenuItem(
+                                  child: const Text('Ver Asistentes'),
+                                  onTap: () {
+                                    context.push(
+                                        '/event-attendees/${event.id}');
+                                  },
+                                ),
+                                PopupMenuItem(
+                                  child: const Text('Cancelar Evento'),
+                                  onTap: () {
+                                    _showCancelDialog(context, event.id);
+                                  },
+                                ),
+                              ],
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(8.0),
+                                  child: Icon(Icons.more_vert),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showCancelDialog(BuildContext context, String eventId) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Cancelar Evento'),
+          content: const Text(
+            '¿Estás seguro de que deseas cancelar este evento? Esta acción no se puede deshacer.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: const Text('No'),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.of(context).pop();
+                // TODO: Implementar cancelación
+              },
+              child: const Text('Sí, Cancelar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,367 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../providers/auth_provider.dart';
+import '../../providers/event_provider.dart';
+import '../../widgets/event_card.dart';
+import '../../data/institutions.dart';
+import '../../models/user_model.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  String _selectedCategory = 'Todos';
+  final List<String> _categories = [
+    'Todos',
+    'Académico',
+    'Deportivo',
+    'Cultural',
+    'Social',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final auth = context.read<AuthProvider>().currentUser;
+      final eventProvider = context.read<EventProvider>();
+
+      // setear contexto de campus
+      eventProvider.setCampusContext(
+        institution: auth?.institucion,
+        school: auth?.escuela,
+      );
+
+      // cargar eventos solo de ese campus
+      eventProvider.fetchAllEvents();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final authProvider = context.watch<AuthProvider>();
+    final user = authProvider.currentUser;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('CampusEvents'),
+        centerTitle: true,
+        elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.person_outlined),
+            onPressed: () {
+              context.push('/profile');
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () {
+              context.read<AuthProvider>().logout();
+              context.go('/');
+            },
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            // ====== HEADER DE CAMPUS ======
+            if (user != null) _buildCampusHeader(context, user),
+
+            // ====== SEARCH BAR ======
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: 'Buscar eventos en tu campus...',
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Colors.grey.shade300,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // ====== CATEGORY FILTER ======
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: SizedBox(
+                height: 50,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _categories.length,
+                  itemBuilder: (context, index) {
+                    final category = _categories[index];
+                    final isSelected = _selectedCategory == category;
+
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: FilterChip(
+                        label: Text(category),
+                        selected: isSelected,
+                        onSelected: (selected) {
+                          setState(() {
+                            _selectedCategory = category;
+                          });
+
+                          if (category == 'Todos') {
+                            context.read<EventProvider>().fetchAllEvents();
+                          } else {
+                            context
+                                .read<EventProvider>()
+                                .filterByCategory(category);
+                          }
+                        },
+                        backgroundColor: Colors.grey.shade200,
+                        selectedColor: Colors.blue.shade700,
+                        labelStyle: TextStyle(
+                          color: isSelected ? Colors.white : Colors.black,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // ====== EVENTS LIST ======
+            Consumer<EventProvider>(
+              builder: (context, eventProvider, _) {
+                if (eventProvider.isLoading) {
+                  return const SizedBox(
+                    height: 400,
+                    child: Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                  );
+                }
+
+                if (eventProvider.events.isEmpty) {
+                  return SizedBox(
+                    height: 400,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.event_busy,
+                            size: 64,
+                            color: Colors.grey.shade400,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No hay eventos disponibles',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Column(
+                    children: [
+                      ...eventProvider.events.map(
+                            (event) => Padding(
+                          padding: const EdgeInsets.only(bottom: 16.0),
+                          child: EventCard(
+                            event: event,
+                            onTap: () {
+                              final eventProv = context.read<EventProvider>();
+                              final auth = context.read<AuthProvider>().currentUser;
+
+                              context.push('/event-detail/${event.id}').then((_) {
+                                eventProv.fetchAllEvents(
+                                  institucion: auth?.institucion,
+                                  escuela: auth?.escuela,
+                                );
+                              });
+                            },
+
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+      floatingActionButton: Consumer<AuthProvider>(
+        builder: (context, authProvider, _) {
+          if (authProvider.currentUser?.rol == 'organizador') {
+            return FloatingActionButton(
+              onPressed: () {
+                context.push('/create-event');
+              },
+              backgroundColor: Colors.blue.shade700,
+              child: const Icon(Icons.add),
+            );
+          }
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+  }
+
+  /// Header con info de campus: logo escuela + institución + saludo
+  Widget _buildCampusHeader(BuildContext context, AppUser user) {
+    final institucion = user.institucion;
+    final escuela = user.escuela;
+
+    // Buscar SchoolInfo para sacar el logo
+    SchoolInfo? schoolInfo;
+    if (institucion != null && escuela != null) {
+      final schools = schoolsByInstitution[institucion] ?? [];
+      for (final s in schools) {
+        if (s.name == escuela) {
+          schoolInfo = s;
+          break;
+        }
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              // Logo de la escuela / inicial
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: schoolInfo?.logoAsset != null
+                      ? Image.asset(
+                    schoolInfo!.logoAsset,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) {
+                      // fallback: inicial
+                      return Center(
+                        child: Text(
+                          (escuela ?? 'C')[0],
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                      : Center(
+                    child: Text(
+                      (escuela ?? 'C')[0],
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+
+              // Texto: Hola + escuela + institución
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hola, ${user.nombre.split(' ').first}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      escuela ?? 'Selecciona tu escuela',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      institucion != null ? 'Institución: $institucion' : '',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Chip de campus
+              if (escuela != null)
+                Container(
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.shade50,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.location_city,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Mi campus',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.blue.shade700,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
