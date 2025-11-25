@@ -191,6 +191,89 @@ class EventProvider extends ChangeNotifier {
   }
 
   // =========================
+  // Cancelar evento (organizador)
+  // =========================
+  Future<void> cancelEvent(String eventId, {String? motivo}) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _eventService.cancelEvent(eventId, motivo: motivo);
+
+      // Si el evento cancelado es el que está seleccionado, recárgalo
+      if (_selectedEvent != null && _selectedEvent!.id == eventId) {
+        _selectedEvent = await _eventService.getEventById(eventId);
+      }
+
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      rethrow; // para que EventDetailScreen pueda mostrar SnackBar de error
+    }
+  }
+
+  // =========================
+  // Editar evento
+  // =========================
+  // =========================
+  // Actualizar evento (organizador)
+  // =========================
+  Future<bool> updateEvent({
+    required String eventId,
+    required String titulo,
+    required String descripcion,
+    required DateTime fecha,
+    required String hora,
+    required String ubicacion,
+    required int capacidad,
+    String? imagen,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _eventService.updateEvent(
+        eventId,
+        titulo: titulo,
+        descripcion: descripcion,
+        fecha: fecha,
+        hora: hora,
+        ubicacion: ubicacion,
+        capacidad: capacidad,
+        imagen: imagen,
+      );
+
+      // Refrescamos el evento seleccionado
+      _selectedEvent = await _eventService.getEventById(eventId);
+
+      // Opcional: si quieres, también recargar la lista completa
+      // y la lista de eventos del usuario (si hay contexto)
+      if (_currentInstitution != null || _currentSchool != null) {
+        _events = await _eventService.getAllEvents(
+          institucion: _currentInstitution,
+          escuela: _currentSchool,
+        );
+      }
+
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+
+
+  // =========================
   // Limpiar error
   // =========================
   void clearError() {

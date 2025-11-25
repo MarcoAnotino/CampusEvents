@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/registration_service.dart';
 import '../services/event_service.dart';
 import '../models/registration_model.dart';
+import '../models/user_model.dart';
 
 class RegistrationProvider extends ChangeNotifier {
   final RegistrationService _registrationService = RegistrationService();
@@ -33,7 +34,6 @@ class RegistrationProvider extends ChangeNotifier {
     }
   }
 
-  // <CHANGE> Agregar método para verificar si usuario está registrado
   Future<bool> isUserRegisteredToEvent(String userId, String eventId) async {
     try {
       final isRegistered = await _registrationService.isUserRegistered(
@@ -46,21 +46,26 @@ class RegistrationProvider extends ChangeNotifier {
       return false;
     }
   }
-  // Registrarse a evento
-  // Registrarse a evento
-  Future<bool> registerToEvent(String userId, String eventId) async {
+
+  // 🔹 Registrarse a evento con AppUser (para duplicar datos)
+  Future<bool> registerToEvent(AppUser user, String eventId) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
       await _registrationService.registerToEvent(
-        usuarioId: userId,
+        usuarioId: user.uid,
         eventoId: eventId,
+        nombreUsuario: user.nombre,
+        emailUsuario: user.email,
+        institucionUsuario: user.institucion,
+        escuelaUsuario: user.escuela,
+        fotoUsuario: user.foto,
       );
 
       await _eventService.incrementAttendees(eventId);
-      await fetchUserRegistrations(userId);
+      await fetchUserRegistrations(user.uid);
 
       _isLoading = false;
       _errorMessage = null;

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-
+import 'package:flutter/foundation.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../models/user_model.dart'; // AppUser
@@ -130,14 +130,35 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       await _authService.resetPassword(email);
-      _isLoading = false;
-      notifyListeners();
       return true;
+    } on FirebaseAuthException catch (e) {
+      String msg;
+
+      switch (e.code) {
+        case 'invalid-email':
+          msg = 'El correo no tiene un formato válido.';
+          break;
+        case 'user-not-found':
+          msg = 'No existe una cuenta registrada con este correo.';
+          break;
+        case 'too-many-requests':
+          msg = 'Has hecho demasiadas solicitudes. Intenta más tarde.';
+          break;
+        case 'network-request-failed':
+          msg = 'Error de red. Revisa tu conexión a internet.';
+          break;
+        default:
+          msg = 'Ocurrió un error al enviar el correo de recuperación.';
+      }
+
+      _errorMessage = msg;
+      return false;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = 'Error inesperado: $e';
+      return false;
+    } finally {
       _isLoading = false;
       notifyListeners();
-      return false;
     }
   }
 
@@ -156,6 +177,47 @@ class AuthProvider extends ChangeNotifier {
     _currentUser = _currentUser!.copyWith(escuela: escuela);
     notifyListeners();
   }
+
+  // =========================
+  // Actualizar perfil (nombre, foto, intereses)
+  // =========================
+  Future<bool> updateUserProfile({
+    required String nombre,
+    String? foto,
+    List<String>? intereses,
+  }) async {
+    if (_currentUser == null) return false;
+
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _authService.updateProfile(
+        uid: _currentUser!.uid,
+        nombre: nombre,
+        foto: foto,
+        intereses: intereses,
+      );
+
+      // Actualizar en memoria
+      _currentUser = _currentUser!.copyWith(
+        nombre: nombre,
+        foto: foto ?? _currentUser!.foto,
+        intereses: intereses ?? _currentUser!.intereses,
+      );
+
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Error al actualizar perfil: $e';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
 
   // =========================
   // Limpiar error

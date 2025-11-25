@@ -27,42 +27,31 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 const SizedBox(height: 40),
                 // Logo/Header
-                Center(
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 80,
-                        height: 80,
-                        decoration: BoxDecoration(
-                          color: Colors.blue.shade100,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(
-                          Icons.event,
-                          size: 40,
-                          color: Colors.blue.shade700,
-                        ),
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Logo completo (icono + texto ya en la imagen)
+                    SizedBox(
+                      width: 180, // ajusta el tamaño que te guste
+                      child: Image.asset(
+                        'assets/logos/app/logo_CEv2.png',
+                        fit: BoxFit.contain,
                       ),
-                      const SizedBox(height: 20),
-                      const Text(
-                        'CampusEvents',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                        ),
+                    ),
+                    const SizedBox(height: 12),
+                    // Subtítulo (si quieres mantenerlo)
+                    Text(
+                      'Gestión de Eventos Universitarios',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey.shade600,
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Gestión de Eventos Universitarios',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 50),
+              ),
+              const SizedBox(height: 50),
                 // Título
                 const Text(
                   'Iniciar Sesión',

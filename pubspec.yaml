@@ -83,6 +83,7 @@ flutter:
     - assets/logos/ipn/
     - assets/logos/unam/
     - assets/logos/uam/
+    - assets/logos/app/
 
   fonts:
     - family: Poppins

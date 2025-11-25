@@ -8,6 +8,13 @@ class RegistrationService {
   Future<String> registerToEvent({
     required String usuarioId,
     required String eventoId,
+
+    // 🔹 Nuevos parámetros
+    required String nombreUsuario,
+    required String emailUsuario,
+    String? institucionUsuario,
+    String? escuelaUsuario,
+    String? fotoUsuario,
   }) async {
     try {
       // Verificar si ya está registrado
@@ -28,6 +35,13 @@ class RegistrationService {
         'estado': 'registrado',
         'fechaRegistro': DateTime.now(),
         'notificacionesActivadas': true,
+
+        // 🔹 Datos duplicados del usuario
+        'nombreUsuario': nombreUsuario,
+        'emailUsuario': emailUsuario,
+        'institucionUsuario': institucionUsuario,
+        'escuelaUsuario': escuelaUsuario,
+        'fotoUsuario': fotoUsuario,
       });
 
       return docRef.id;

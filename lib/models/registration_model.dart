@@ -1,3 +1,4 @@
+// lib/models/registration_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Registration {
@@ -8,6 +9,13 @@ class Registration {
   final DateTime fechaRegistro;
   final bool notificacionesActivadas;
 
+  // 🔹 Nuevos campos duplicados del usuario
+  final String nombreUsuario;
+  final String emailUsuario;
+  final String? institucionUsuario;
+  final String? escuelaUsuario;
+  final String? fotoUsuario;
+
   Registration({
     required this.id,
     required this.usuarioId,
@@ -15,6 +23,11 @@ class Registration {
     required this.estado,
     required this.fechaRegistro,
     required this.notificacionesActivadas,
+    required this.nombreUsuario,
+    required this.emailUsuario,
+    this.institucionUsuario,
+    this.escuelaUsuario,
+    this.fotoUsuario,
   });
 
   factory Registration.fromJson(Map<String, dynamic> json, String id) {
@@ -40,6 +53,13 @@ class Registration {
       fechaRegistro: fecha,
       notificacionesActivadas:
       (json['notificacionesActivadas'] as bool?) ?? true,
+
+      // 🔹 Si no existen (registros viejos), damos valores por defecto
+      nombreUsuario: (json['nombreUsuario'] ?? '') as String,
+      emailUsuario: (json['emailUsuario'] ?? '') as String,
+      institucionUsuario: json['institucionUsuario'] as String?,
+      escuelaUsuario: json['escuelaUsuario'] as String?,
+      fotoUsuario: json['fotoUsuario'] as String?,
     );
   }
 
@@ -50,6 +70,13 @@ class Registration {
       'estado': estado,
       'fechaRegistro': Timestamp.fromDate(fechaRegistro),
       'notificacionesActivadas': notificacionesActivadas,
+
+      // 🔹 Nuevos campos
+      'nombreUsuario': nombreUsuario,
+      'emailUsuario': emailUsuario,
+      'institucionUsuario': institucionUsuario,
+      'escuelaUsuario': escuelaUsuario,
+      'fotoUsuario': fotoUsuario,
     };
   }
 }

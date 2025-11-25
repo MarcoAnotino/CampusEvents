@@ -172,6 +172,7 @@ class EventService {
   }
 
   // Actualizar evento
+  // Actualizar evento
   Future<void> updateEvent(
       String eventId, {
         required String titulo,
@@ -180,9 +181,10 @@ class EventService {
         required String hora,
         required String ubicacion,
         required int capacidad,
+        String? imagen,
       }) async {
     try {
-      await _firestore.collection('events').doc(eventId).update({
+      final updateData = <String, dynamic>{
         'titulo': titulo,
         'descripcion': descripcion,
         'fecha': fecha,
@@ -190,23 +192,34 @@ class EventService {
         'ubicacion': ubicacion,
         'capacidad': capacidad,
         'updatedAt': DateTime.now(),
-      });
+      };
+
+      // Solo actualizamos imagen si viene un valor (no tocamos si es null)
+      if (imagen != null) {
+        updateData['imagen'] = imagen;
+      }
+
+      await _firestore.collection('events').doc(eventId).update(updateData);
     } catch (e) {
       throw Exception('Error al actualizar evento: $e');
     }
   }
 
+
   // Cancelar evento
-  Future<void> cancelEvent(String eventId) async {
+  Future<void> cancelEvent(String eventId, {String? motivo}) async {
     try {
       await _firestore.collection('events').doc(eventId).update({
         'estado': 'cancelado',
+        'motivoCancelacion': motivo,
+        'cancelledAt': DateTime.now(),
         'updatedAt': DateTime.now(),
       });
     } catch (e) {
       throw Exception('Error al cancelar evento: $e');
     }
   }
+
 
   // Incrementar contador de asistentes
   Future<void> incrementAttendees(String eventId) async {

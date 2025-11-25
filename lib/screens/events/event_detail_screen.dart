@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
+
 import '../../providers/auth_provider.dart';
 import '../../providers/event_provider.dart';
 import '../../providers/registration_provider.dart';
@@ -8,7 +10,7 @@ import '../../models/event_model.dart';
 
 class EventDetailScreen extends StatefulWidget {
   const EventDetailScreen({
-    super.key,                // ← mejora el warning del key
+    super.key,
     required this.eventId,
   });
 
@@ -19,7 +21,6 @@ class EventDetailScreen extends StatefulWidget {
 }
 
 class _EventDetailScreenState extends State<EventDetailScreen> {
-
   bool _isRegistered = false;
   bool _checkingRegistration = true;
 
@@ -31,7 +32,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     return true;
   }
 
-
   @override
   void initState() {
     super.initState();
@@ -41,14 +41,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     });
   }
 
-
   Future<void> _loadEventAndCheckRegistration() async {
-    // Guardas las referencias a los providers ANTES del await
     final eventProvider = context.read<EventProvider>();
     final authProvider = context.read<AuthProvider>();
     final registrationProvider = context.read<RegistrationProvider>();
 
-    // Cargar evento
     await eventProvider.fetchEventById(widget.eventId);
 
     bool isRegistered = false;
@@ -60,7 +57,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       );
     }
 
-    // Proteger uso de setState después de async
     if (!mounted) return;
 
     setState(() {
@@ -75,24 +71,23 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       body: Consumer<EventProvider>(
         builder: (context, eventProvider, _) {
           if (eventProvider.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
 
           if (eventProvider.selectedEvent == null) {
-            return const Center(
-              child: Text('Evento no encontrado'),
-            );
+            return const Center(child: Text('Evento no encontrado'));
           }
 
-          final event = eventProvider.selectedEvent!;
+          final Event event = eventProvider.selectedEvent!;
           final dateFormat = DateFormat('EEEE, d MMMM yyyy', 'es_ES');
-          final capacityPercentage = event.capacidad > 0
-              ? event.asistentes / event.capacidad
-              : 0.0;
+          final capacityPercentage =
+          event.capacidad > 0 ? event.asistentes / event.capacidad : 0.0;
 
           final isFull = event.asistentes >= event.capacidad;
+          final auth = context.watch<AuthProvider>().currentUser;
+          final bool isOrganizer =
+              auth != null && auth.uid == event.organizadorId;
+          final bool isCancelled = event.estado == 'cancelado';
 
           return CustomScrollView(
             slivers: [
@@ -131,6 +126,39 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // 🔴 Banner de evento cancelado
+                      if (isCancelled)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade100,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.cancel_outlined,
+                                color: Colors.red.shade700,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  event.motivoCancelacion != null &&
+                                      event.motivoCancelacion!.trim().isNotEmpty
+                                      ? 'Este evento fue cancelado: ${event.motivoCancelacion}'
+                                      : 'Este evento fue cancelado por el organizador.',
+                                  style: TextStyle(
+                                    color: Colors.red.shade700,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
                       // Categoría
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -151,6 +179,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
+
                       // Título
                       Text(
                         event.titulo,
@@ -160,6 +189,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
+
                       // Detalles principales
                       _buildDetailItem(
                         icon: Icons.calendar_today_outlined,
@@ -179,6 +209,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         value: event.ubicacion,
                       ),
                       const SizedBox(height: 24),
+
                       // Capacidad
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,27 +242,18 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                               minHeight: 8,
                               backgroundColor: Colors.grey.shade300,
                               valueColor: AlwaysStoppedAnimation<Color>(
-                                isFull
+                                isCancelled
+                                    ? Colors.grey
+                                    : isFull
                                     ? Colors.red.shade500
                                     : Colors.green.shade500,
                               ),
                             ),
                           ),
-                          if (isFull)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8.0),
-                              child: Text(
-                                'Este evento está lleno',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.red.shade500,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
                         ],
                       ),
                       const SizedBox(height: 24),
+
                       // Descripción
                       const Text(
                         'Descripción',
@@ -250,184 +272,422 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      // Botón de registro
+
+                      // ======================
+                      // Botones según rol
+                      // ======================
                       if (!_checkingRegistration) ...[
-                        Consumer<RegistrationProvider>(
-                          builder: (context, registrationProvider, _) {
-                            return Column(
-                              children: [
-                                if (registrationProvider.errorMessage != null)
-                                  Container(
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: Colors.red.shade100,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.error_outline,
-                                          color: Colors.red.shade700,
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            registrationProvider
-                                                .errorMessage!,
-                                            style: TextStyle(
-                                              color: Colors.red.shade700,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                if (registrationProvider.errorMessage != null)
-                                  const SizedBox(height: 16),
+                        if (isOrganizer)
+                        // 🔹 Vista ORGANIZADOR
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Divider(height: 32),
+                              const Text(
+                                'Acciones de organizador',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+
+                              // Ver asistentes
+                              SizedBox(
+                                height: 48,
+                                child: OutlinedButton.icon(
+                                  onPressed: () {
+                                    context.push(
+                                        '/event-attendees/${event.id}');
+                                  },
+                                  icon: const Icon(Icons.people_alt_outlined),
+                                  label: const Text('Ver asistentes'),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+
+                              // Editar evento
+                              SizedBox(
+                                height: 48,
+                                child: OutlinedButton.icon(
+                                  onPressed: () {
+                                    context.push('/edit-event/${event.id}');
+                                  },
+                                  icon: const Icon(Icons.edit_outlined),
+                                  label: const Text('Editar evento'),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+
+                              // Cancelar evento (solo si aún no está cancelado)
+                              if (!isCancelled)
                                 SizedBox(
-                                  width: double.infinity,
-                                  height: 56,
-                                  child: ElevatedButton(
-                                    onPressed: _isRegistered ||
-                                        isFull ||
-                                        registrationProvider.isLoading
-                                        ? null
-                                        : () async {
-                                      final authProvider = context.read<AuthProvider>();
-                                      final eventProvider = context.read<EventProvider>();
+                                  height: 48,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () async {
+                                      final motivoController =
+                                      TextEditingController();
 
-                                      if (authProvider.currentUser == null) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content:
-                                            Text('Debes iniciar sesión para registrarte'),
+                                      final confirmed =
+                                      await showDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title:
+                                          const Text('Cancelar evento'),
+                                          content: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                            children: [
+                                              const Text(
+                                                '¿Seguro que quieres cancelar este evento? '
+                                                    'Los estudiantes ya no podrán registrarse.',
+                                              ),
+                                              const SizedBox(height: 12),
+                                              TextField(
+                                                controller:
+                                                motivoController,
+                                                decoration:
+                                                const InputDecoration(
+                                                  labelText:
+                                                  'Motivo (opcional)',
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                        );
-                                        return;
-                                      }
-
-                                      final success =
-                                      await registrationProvider.registerToEvent(
-                                        authProvider.currentUser!.uid,
-                                        widget.eventId,
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx)
+                                                      .pop(false),
+                                              child: const Text('No'),
+                                            ),
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx)
+                                                      .pop(true),
+                                              child: const Text(
+                                                  'Sí, cancelar'),
+                                            ),
+                                          ],
+                                        ),
                                       );
 
-                                      if (!mounted) return;
+                                      if (confirmed != true) return;
 
-                                      if (success) {
-                                        await eventProvider.fetchEventById(widget.eventId);
+                                      try {
+                                        await context
+                                            .read<EventProvider>()
+                                            .cancelEvent(
+                                          event.id,
+                                          motivo: motivoController
+                                              .text
+                                              .trim()
+                                              .isEmpty
+                                              ? null
+                                              : motivoController.text
+                                              .trim(),
+                                        );
 
                                         if (!mounted) return;
 
-                                        setState(() {
-                                          _isRegistered = true;
-                                        });
-
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
                                           const SnackBar(
+                                            content:
+                                            Text('Evento cancelado'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+
+                                        // Opcional: regresar a "Mis eventos"
+                                        context.pop();
+                                      } catch (e) {
+                                        if (!mounted) return;
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
                                             content: Text(
-                                              '¡Te has registrado exitosamente!',
-                                            ),
-                                            backgroundColor: Colors.green,
+                                                'Error al cancelar: $e'),
+                                            backgroundColor: Colors.red,
                                           ),
                                         );
                                       }
                                     },
+                                    icon: const Icon(Icons.cancel_outlined),
+                                    label:
+                                    const Text('Cancelar evento'),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: _isRegistered
-                                          ? Colors.grey
-                                          : isFull
-                                          ? Colors.red.shade700
-                                          : Colors.blue.shade700,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    child: registrationProvider.isLoading
-                                        ? const SizedBox(
-                                      height: 24,
-                                      width: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation<Color>(
-                                          Colors.white,
-                                        ),
-                                      ),
-                                    )
-                                        : Text(
-                                      _isRegistered
-                                          ? 'Ya estás registrado'
-                                          : isFull
-                                          ? 'Evento Lleno'
-                                          : 'Registrarse',
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
+                                      backgroundColor:
+                                      Colors.red.shade600,
                                     ),
                                   ),
                                 ),
-                                if (_isRegistered) ...[
-                                  const SizedBox(height: 12),
+                              if (isCancelled)
+                                Padding(
+                                  padding:
+                                  const EdgeInsets.only(top: 8.0),
+                                  child: Text(
+                                    'Este evento ya está cancelado.',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.red.shade600,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          )
+                        else if (!isCancelled)
+                        // 🔹 Vista ESTUDIANTE (solo si NO está cancelado)
+                          Consumer<RegistrationProvider>(
+                            builder: (context, registrationProvider, _) {
+                              return Column(
+                                children: [
+                                  if (registrationProvider
+                                      .errorMessage !=
+                                      null)
+                                    Container(
+                                      padding:
+                                      const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Colors.red.shade100,
+                                        borderRadius:
+                                        BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.error_outline,
+                                            color:
+                                            Colors.red.shade700,
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              registrationProvider
+                                                  .errorMessage!,
+                                              style: TextStyle(
+                                                color: Colors
+                                                    .red.shade700,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (registrationProvider
+                                      .errorMessage !=
+                                      null)
+                                    const SizedBox(height: 16),
                                   SizedBox(
                                     width: double.infinity,
                                     height: 56,
-                                    child: OutlinedButton(
-                                      onPressed: registrationProvider.isLoading
+                                    child: ElevatedButton(
+                                      onPressed: _isRegistered ||
+                                          isFull ||
+                                          registrationProvider
+                                              .isLoading
                                           ? null
                                           : () async {
-                                        final authProvider = context.read<AuthProvider>();
-                                        final eventProvider = context.read<EventProvider>();
+                                        final authProvider =
+                                        context.read<
+                                            AuthProvider>();
+                                        final eventProvider =
+                                        context.read<
+                                            EventProvider>();
 
-                                        final success =
-                                        await registrationProvider.cancelRegistration(
-                                          authProvider.currentUser!.uid,
+                                        if (authProvider
+                                            .currentUser ==
+                                            null) {
+                                          ScaffoldMessenger.of(
+                                              context)
+                                              .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Debes iniciar sesión para registrarte',
+                                              ),
+                                            ),
+                                          );
+                                          return;
+                                        }
+
+                                        final currentUser = authProvider.currentUser;
+                                        if (currentUser == null) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('Debes iniciar sesión para registrarte'),
+                                            ),
+                                          );
+                                          return;
+                                        }
+
+                                        final success = await registrationProvider.registerToEvent(
+                                          currentUser,
                                           widget.eventId,
                                         );
+
 
                                         if (!mounted) return;
 
                                         if (success) {
-                                          await eventProvider.fetchEventById(widget.eventId);
+                                          await eventProvider
+                                              .fetchEventById(
+                                              widget
+                                                  .eventId);
 
                                           if (!mounted) return;
 
                                           setState(() {
-                                            _isRegistered = false;
+                                            _isRegistered =
+                                            true;
                                           });
 
-                                          ScaffoldMessenger.of(context).showSnackBar(
+                                          ScaffoldMessenger.of(
+                                              context)
+                                              .showSnackBar(
                                             const SnackBar(
-                                              content: Text('Registro cancelado'),
+                                              content: Text(
+                                                '¡Te has registrado exitosamente!',
+                                              ),
+                                              backgroundColor:
+                                              Colors.green,
                                             ),
                                           );
                                         }
                                       },
-                                      style: OutlinedButton.styleFrom(
-                                        side: BorderSide(
-                                          color: Colors.red.shade700,
-                                        ),
-                                        shape: RoundedRectangleBorder(
+                                      style:
+                                      ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                        _isRegistered
+                                            ? Colors.grey
+                                            : isFull
+                                            ? Colors
+                                            .red.shade700
+                                            : Colors
+                                            .blue.shade700,
+                                        shape:
+                                        RoundedRectangleBorder(
                                           borderRadius:
-                                          BorderRadius.circular(12),
+                                          BorderRadius.circular(
+                                              12),
                                         ),
                                       ),
-                                      child: Text(
-                                        'Cancelar Registro',
-                                        style: TextStyle(
+                                      child: registrationProvider
+                                          .isLoading
+                                          ? const SizedBox(
+                                        height: 24,
+                                        width: 24,
+                                        child:
+                                        CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          valueColor:
+                                          AlwaysStoppedAnimation<
+                                              Color>(
+                                              Colors.white),
+                                        ),
+                                      )
+                                          : Text(
+                                        _isRegistered
+                                            ? 'Ya estás registrado'
+                                            : isFull
+                                            ? 'Evento Lleno'
+                                            : 'Registrarse',
+                                        style:
+                                        const TextStyle(
                                           fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.red.shade700,
+                                          fontWeight:
+                                          FontWeight.bold,
+                                          color: Colors.white,
                                         ),
                                       ),
                                     ),
                                   ),
+                                  if (_isRegistered) ...[
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 56,
+                                      child: OutlinedButton(
+                                        onPressed:
+                                        registrationProvider
+                                            .isLoading
+                                            ? null
+                                            : () async {
+                                          final authProvider =
+                                          context.read<
+                                              AuthProvider>();
+                                          final eventProvider =
+                                          context.read<
+                                              EventProvider>();
+
+                                          final success =
+                                          await registrationProvider
+                                              .cancelRegistration(
+                                            authProvider
+                                                .currentUser!
+                                                .uid,
+                                            widget.eventId,
+                                          );
+
+                                          if (!mounted)
+                                            return;
+
+                                          if (success) {
+                                            await eventProvider
+                                                .fetchEventById(
+                                                widget
+                                                    .eventId);
+
+                                            if (!mounted)
+                                              return;
+
+                                            setState(() {
+                                              _isRegistered =
+                                              false;
+                                            });
+
+                                            ScaffoldMessenger
+                                                .of(
+                                                context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                    'Registro cancelado'),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        style:
+                                        OutlinedButton.styleFrom(
+                                          side: BorderSide(
+                                            color:
+                                            Colors.red.shade700,
+                                          ),
+                                          shape:
+                                          RoundedRectangleBorder(
+                                            borderRadius:
+                                            BorderRadius.circular(
+                                                12),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Cancelar Registro',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight:
+                                            FontWeight.bold,
+                                            color: Colors
+                                                .red.shade700,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
-                              ],
-                            );
-                          },
-                        ),
+                              );
+                            },
+                          ),
                       ],
                       const SizedBox(height: 32),
                     ],

@@ -54,6 +54,21 @@ class _HomeScreenState extends State<HomeScreen> {
         centerTitle: true,
         elevation: 0,
         actions: [
+          // 👇 Botón "Mis eventos" solo para organizadores
+          Consumer<AuthProvider>(
+            builder: (context, authProvider, _) {
+              if (authProvider.currentUser?.rol == 'organizador') {
+                return IconButton(
+                  icon: const Icon(Icons.event_note),
+                  tooltip: 'Mis eventos',
+                  onPressed: () {
+                    context.push('/my-events');
+                  },
+                );
+              }
+              return const SizedBox.shrink();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.person_outlined),
             onPressed: () {

@@ -36,6 +36,12 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
         elevation: 0,
         actions: [
           IconButton(
+            icon: const Icon(Icons.home_outlined),
+            onPressed: () {
+              context.go('/home');
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.add),
             onPressed: () {
               context.push('/create-event');
@@ -43,6 +49,8 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
           ),
         ],
       ),
+
+
       body: Consumer<EventProvider>(
         builder: (context, eventProvider, _) {
           if (eventProvider.isLoading) {
@@ -157,20 +165,26 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                                 PopupMenuItem(
                                   child: const Text('Editar'),
                                   onTap: () {
-                                    // TODO: Implementar edición
+                                    // usamos microtask para que cierre el popup antes de navegar
+                                    Future.microtask(() {
+                                      context.push('/edit-event/${event.id}');
+                                    });
                                   },
                                 ),
                                 PopupMenuItem(
                                   child: const Text('Ver Asistentes'),
                                   onTap: () {
-                                    context.push(
-                                        '/event-attendees/${event.id}');
+                                    Future.microtask(() {
+                                      context.push('/event-attendees/${event.id}');
+                                    });
                                   },
                                 ),
                                 PopupMenuItem(
                                   child: const Text('Cancelar Evento'),
                                   onTap: () {
-                                    _showCancelDialog(context, event.id);
+                                    Future.microtask(() {
+                                      _showCancelDialog(context, event.id);
+                                    });
                                   },
                                 ),
                               ],
@@ -185,6 +199,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                                 ),
                               ),
                             ),
+
                           ),
                         ],
                       ),
@@ -203,23 +218,51 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
   void _showCancelDialog(BuildContext context, String eventId) {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
+      builder: (BuildContext dialogContext) {
         return AlertDialog(
           title: const Text('Cancelar Evento'),
           content: const Text(
-            '¿Estás seguro de que deseas cancelar este evento? Esta acción no se puede deshacer.',
+            '¿Estás seguro de que deseas cancelar este evento? '
+                'Los estudiantes ya no podrán registrarse.',
           ),
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.of(context).pop();
+                Navigator.of(dialogContext).pop();
               },
               child: const Text('No'),
             ),
             TextButton(
               onPressed: () async {
-                Navigator.of(context).pop();
-                // TODO: Implementar cancelación
+                Navigator.of(dialogContext).pop();
+
+                final eventProvider = context.read<EventProvider>();
+                final auth = context.read<AuthProvider>().currentUser;
+
+                try {
+                  await eventProvider.cancelEvent(eventId);
+
+                  // Recargar la lista de "Mis eventos"
+                  if (auth != null) {
+                    await eventProvider.fetchUserEvents(auth.uid);
+                  }
+
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Evento cancelado correctamente'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error al cancelar el evento: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
               },
               child: const Text('Sí, Cancelar'),
             ),
@@ -228,4 +271,5 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
       },
     );
   }
+
 }

@@ -3,11 +3,25 @@ import 'package:flutter/material.dart';
 
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
+import '../screens/auth/forgot_password_screen.dart';
+
 import '../screens/home/home_screen.dart';
+
 import '../screens/events/event_detail_screen.dart';
-import '../screens/profile/select_school_screen.dart';
 import '../screens/events/create_event_screen.dart';
 import '../screens/events/my_events_screen.dart';
+import '../screens/events/event_attendees_screen.dart';
+import '../screens/events/edit_event_screen.dart';
+import '../screens/events/my_registrations_screen.dart';
+
+
+
+import '../screens/profile/select_school_screen.dart';
+import '../screens/profile/profile_screen.dart';
+import '../screens/profile/edit_profile_screen.dart';
+
+
+
 
 final appRoutes = GoRouter(
   initialLocation: '/',
@@ -25,12 +39,7 @@ final appRoutes = GoRouter(
       builder: (context, state) => const HomeScreen(),
     ),
 
-    GoRoute(
-      path: '/select-school',
-      builder: (context, state) => const SelectSchoolScreen(),
-    ),
-
-    // Detalle de evento (solo UNA vez)
+    // Detalle de evento
     GoRoute(
       path: '/event-detail/:eventId',
       builder: (context, state) {
@@ -39,7 +48,7 @@ final appRoutes = GoRouter(
       },
     ),
 
-    // Crear evento (pantalla real)
+    // Crear evento (organizador)
     GoRoute(
       path: '/create-event',
       builder: (context, state) => const CreateEventScreen(),
@@ -51,26 +60,50 @@ final appRoutes = GoRouter(
       builder: (context, state) => const MyEventsScreen(),
     ),
 
-    // Perfil (placeholder)
+    // Ver asistentes de evento (placeholder por ahora)
     GoRoute(
-      path: '/profile',
-      builder: (context, state) => Scaffold(
-        appBar: AppBar(title: const Text('Mi Perfil')),
-        body: const Center(
-          child: Text('Pantalla de Perfil - Por implementar'),
-        ),
-      ),
+      path: '/event-attendees/:eventId',
+      builder: (context, state) {
+        final eventId = state.pathParameters['eventId']!;
+        return EventAttendeesScreen(eventId: eventId);
+      },
     ),
 
-    // Recuperar contraseña (placeholder)
+    // Editar eventos
+    GoRoute(
+      path: '/edit-event/:eventId',
+      builder: (context, state) {
+        final eventId = state.pathParameters['eventId']!;
+        return EditEventScreen(eventId: eventId);
+      },
+    ),
+
+    GoRoute(
+      path: '/my-registrations',
+      builder: (context, state) => const MyRegistrationsScreen(),
+    ),
+
+    // Perfil principal
+    GoRoute(
+      path: '/profile',
+      builder: (context, state) => const ProfileScreen(),
+    ),
+    // Editar perfil
+    GoRoute(
+      path: '/edit-profile',
+      builder: (context, state) => const EditProfileScreen(),
+    ),
+
+    // Recuperar contraseña
     GoRoute(
       path: '/forgot-password',
-      builder: (context, state) => Scaffold(
-        appBar: AppBar(title: const Text('Recuperar Contraseña')),
-        body: const Center(
-          child: Text('Recuperar Contraseña - Por implementar'),
-        ),
-      ),
+      builder: (context, state) => const ForgotPasswordScreen(),
+    ),
+
+    // Selección de escuela (si la usas aparte)
+    GoRoute(
+      path: '/select-school',
+      builder: (context, state) => const SelectSchoolScreen(),
     ),
   ],
 );

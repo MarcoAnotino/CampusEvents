@@ -12,13 +12,17 @@ class Event {
   final int asistentes;
   final String organizadorId;
   final String? imagen;
-  final String estado; // 'activo', 'cancelado', etc.
+  final String estado; // 'activo', 'cancelado'
   final DateTime createdAt;
   final DateTime? updatedAt;
 
   // Contexto de campus
-  final String? institucion; // UNAM, IPN, UAM, etc.
-  final String? escuela;     // ESCOM, FES Aragón, etc.
+  final String? institucion;
+  final String? escuela;
+
+  // 🔴 Nuevos campos para cancelación
+  final String? motivoCancelacion;
+  final DateTime? cancelledAt;
 
   Event({
     required this.id,
@@ -37,9 +41,13 @@ class Event {
     this.updatedAt,
     this.institucion,
     this.escuela,
+
+    // nuevos
+    this.motivoCancelacion,
+    this.cancelledAt,
   });
 
-  /// copyWith para actualizar campos puntuales sin recrear todo a mano
+  /// copyWith actualizado
   Event copyWith({
     String? id,
     String? titulo,
@@ -57,6 +65,8 @@ class Event {
     DateTime? updatedAt,
     String? institucion,
     String? escuela,
+    String? motivoCancelacion,
+    DateTime? cancelledAt,
   }) {
     return Event(
       id: id ?? this.id,
@@ -75,6 +85,10 @@ class Event {
       updatedAt: updatedAt ?? this.updatedAt,
       institucion: institucion ?? this.institucion,
       escuela: escuela ?? this.escuela,
+
+      // nuevos
+      motivoCancelacion: motivoCancelacion ?? this.motivoCancelacion,
+      cancelledAt: cancelledAt ?? this.cancelledAt,
     );
   }
 
@@ -84,8 +98,6 @@ class Event {
     final rawFecha = json['fecha'];
     if (rawFecha is Timestamp) {
       fecha = rawFecha.toDate();
-    } else if (rawFecha is DateTime) {
-      fecha = rawFecha;
     } else if (rawFecha is String) {
       fecha = DateTime.tryParse(rawFecha) ?? DateTime.now();
     } else {
@@ -97,24 +109,21 @@ class Event {
     final rawCreated = json['createdAt'];
     if (rawCreated is Timestamp) {
       created = rawCreated.toDate();
-    } else if (rawCreated is DateTime) {
-      created = rawCreated;
     } else if (rawCreated is String) {
       created = DateTime.tryParse(rawCreated) ?? DateTime.now();
     } else {
       created = DateTime.now();
     }
 
-    // updatedAt (opcional)
+    // updatedAt
     DateTime? updated;
     final rawUpdated = json['updatedAt'];
-    if (rawUpdated is Timestamp) {
-      updated = rawUpdated.toDate();
-    } else if (rawUpdated is DateTime) {
-      updated = rawUpdated;
-    } else if (rawUpdated is String) {
-      updated = DateTime.tryParse(rawUpdated);
-    }
+    if (rawUpdated is Timestamp) updated = rawUpdated.toDate();
+
+    // 🔴 cancelledAt
+    DateTime? cancelled;
+    final rawCancelled = json['cancelledAt'];
+    if (rawCancelled is Timestamp) cancelled = rawCancelled.toDate();
 
     return Event(
       id: id,
@@ -124,15 +133,19 @@ class Event {
       fecha: fecha,
       hora: json['hora'] ?? '',
       ubicacion: json['ubicacion'] ?? '',
-      capacidad: (json['capacidad'] as int?) ?? 0,
-      asistentes: (json['asistentes'] as int?) ?? 0,
+      capacidad: json['capacidad'] ?? 0,
+      asistentes: json['asistentes'] ?? 0,
       organizadorId: json['organizadorId'] ?? '',
-      imagen: json['imagen'] as String?,
+      imagen: json['imagen'],
       estado: json['estado'] ?? 'activo',
       createdAt: created,
       updatedAt: updated,
-      institucion: json['institucion'] as String?,
-      escuela: json['escuela'] as String?,
+      institucion: json['institucion'],
+      escuela: json['escuela'],
+
+      // nuevos
+      motivoCancelacion: json['motivoCancelacion'],
+      cancelledAt: cancelled,
     );
   }
 
@@ -153,6 +166,10 @@ class Event {
       if (updatedAt != null) 'updatedAt': Timestamp.fromDate(updatedAt!),
       'institucion': institucion,
       'escuela': escuela,
+
+      // nuevos
+      if (motivoCancelacion != null) 'motivoCancelacion': motivoCancelacion,
+      if (cancelledAt != null) 'cancelledAt': Timestamp.fromDate(cancelledAt!),
     };
   }
 }
