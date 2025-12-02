@@ -11,6 +11,13 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AuthProvider>().clearError();
+    });
+  }
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
@@ -72,6 +79,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 // Email Field
                 TextField(
                   controller: _emailController,
+                  onChanged: (_) => context.read<AuthProvider>().clearError(),
                   decoration: InputDecoration(
                     labelText: 'Email',
                     hintText: 'tu@email.com',
@@ -93,6 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
+                  onChanged: (_) => context.read<AuthProvider>().clearError(),
                   decoration: InputDecoration(
                     labelText: 'Contraseña',
                     hintText: '••••••••',

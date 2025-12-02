@@ -4,42 +4,48 @@ import '../models/event_model.dart';
 class EventService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
+  // =========================
   // Crear evento
+  // =========================
   Future<String> createEvent({
     required String titulo,
     required String descripcion,
     required String categoria,
     required DateTime fecha,
     required String hora,
+    String? horaFin,
     required String ubicacion,
     required int capacidad,
     required String organizadorId,
     String? imagen,
-
-    // NUEVO: campus
     String? institucion,
     String? escuela,
   }) async {
     try {
       final now = DateTime.now();
 
-      DocumentReference<Map<String, dynamic>> docRef =
-      await _firestore.collection('events').add({
+      final docRef = await _firestore.collection('events').add({
         'titulo': titulo,
         'descripcion': descripcion,
         'categoria': categoria,
-        'fecha': fecha,
+        'fecha': Timestamp.fromDate(fecha),
         'hora': hora,
+        if (horaFin != null && horaFin.isNotEmpty) 'horaFin': horaFin,
         'ubicacion': ubicacion,
         'capacidad': capacidad,
         'asistentes': 0,
         'organizadorId': organizadorId,
         'imagen': imagen,
         'estado': 'activo',
-        'createdAt': now,
-        'updatedAt': now,
+        'createdAt': Timestamp.fromDate(now),
+        'updatedAt': Timestamp.fromDate(now),
         'institucion': institucion,
         'escuela': escuela,
+        // Moderación
+        'aprobado': false,
+        'estadoModeracion': 'pendiente',
+        'moderadorId': null,
+        'motivoRechazo': null,
       });
 
       return docRef.id;
@@ -48,7 +54,9 @@ class EventService {
     }
   }
 
+  // =========================
   // Obtener todos los eventos (por campus)
+  // =========================
   Future<List<Event>> getAllEvents({
     String? institucion,
     String? escuela,
@@ -56,7 +64,8 @@ class EventService {
     try {
       Query<Map<String, dynamic>> query = _firestore
           .collection('events')
-          .where('estado', isEqualTo: 'activo');
+          .where('estado', isEqualTo: 'activo')
+          .where('aprobado', isEqualTo: true);
 
       if (institucion != null) {
         query = query.where('institucion', isEqualTo: institucion);
@@ -77,7 +86,9 @@ class EventService {
     }
   }
 
+  // =========================
   // Obtener evento por ID
+  // =========================
   Future<Event?> getEventById(String eventId) async {
     try {
       final doc = await _firestore.collection('events').doc(eventId).get();
@@ -91,7 +102,9 @@ class EventService {
     }
   }
 
+  // =========================
   // Filtrar eventos por categoría (respetando campus)
+  // =========================
   Future<List<Event>> filterByCategory(
       String categoria, {
         String? institucion,
@@ -101,7 +114,8 @@ class EventService {
       Query<Map<String, dynamic>> query = _firestore
           .collection('events')
           .where('categoria', isEqualTo: categoria)
-          .where('estado', isEqualTo: 'activo');
+          .where('estado', isEqualTo: 'activo')
+          .where('aprobado', isEqualTo: true);
 
       if (institucion != null) {
         query = query.where('institucion', isEqualTo: institucion);
@@ -120,7 +134,9 @@ class EventService {
     }
   }
 
-  // Filtrar eventos por fecha (entre dos fechas)
+  // =========================
+  // Filtrar eventos por rango de fechas
+  // =========================
   Future<List<Event>> filterByDateRange(
       DateTime startDate,
       DateTime endDate, {
@@ -130,9 +146,10 @@ class EventService {
     try {
       Query<Map<String, dynamic>> query = _firestore
           .collection('events')
-          .where('fecha', isGreaterThanOrEqualTo: startDate)
-          .where('fecha', isLessThanOrEqualTo: endDate)
-          .where('estado', isEqualTo: 'activo');
+          .where('fecha', isGreaterThanOrEqualTo: Timestamp.fromDate(startDate))
+          .where('fecha', isLessThanOrEqualTo: Timestamp.fromDate(endDate))
+          .where('estado', isEqualTo: 'activo')
+          .where('aprobado', isEqualTo: true);
 
       if (institucion != null) {
         query = query.where('institucion', isEqualTo: institucion);
@@ -153,7 +170,9 @@ class EventService {
     }
   }
 
-  // Obtener eventos del usuario (como organizador)
+  // =========================
+  // Obtener eventos del usuario (organizador)
+  // =========================
   Future<List<Event>> getUserEvents(String organizadorId) async {
     try {
       final snapshot = await _firestore
@@ -163,65 +182,83 @@ class EventService {
           .get();
 
       return snapshot.docs
-          .map((doc) =>
-          Event.fromJson(doc.data() as Map<String, dynamic>, doc.id))
+          .map(
+            (doc) =>
+            Event.fromJson(doc.data() as Map<String, dynamic>, doc.id),
+      )
           .toList();
     } catch (e) {
       throw Exception('Error al obtener eventos del usuario: $e');
     }
   }
 
+  // =========================
   // Actualizar evento
-  // Actualizar evento
+  // =========================
   Future<void> updateEvent(
       String eventId, {
         required String titulo,
         required String descripcion,
         required DateTime fecha,
         required String hora,
+        String? horaFin,
         required String ubicacion,
         required int capacidad,
         String? imagen,
       }) async {
     try {
-      final updateData = <String, dynamic>{
+      final now = DateTime.now();
+
+      final dataToUpdate = <String, dynamic>{
         'titulo': titulo,
         'descripcion': descripcion,
-        'fecha': fecha,
+        'fecha': Timestamp.fromDate(fecha),
         'hora': hora,
         'ubicacion': ubicacion,
         'capacidad': capacidad,
-        'updatedAt': DateTime.now(),
+        'updatedAt': Timestamp.fromDate(now),
       };
+
+      // Manejo de horaFin (puede venir null para "no tocarla")
+      if (horaFin != null) {
+        if (horaFin.isEmpty) {
+          dataToUpdate['horaFin'] = null;
+        } else {
+          dataToUpdate['horaFin'] = horaFin;
+        }
+      }
 
       // Solo actualizamos imagen si viene un valor (no tocamos si es null)
       if (imagen != null) {
-        updateData['imagen'] = imagen;
+        dataToUpdate['imagen'] = imagen;
       }
 
-      await _firestore.collection('events').doc(eventId).update(updateData);
+      await _firestore.collection('events').doc(eventId).update(dataToUpdate);
     } catch (e) {
       throw Exception('Error al actualizar evento: $e');
     }
   }
 
-
+  // =========================
   // Cancelar evento
+  // =========================
   Future<void> cancelEvent(String eventId, {String? motivo}) async {
     try {
+      final now = DateTime.now();
       await _firestore.collection('events').doc(eventId).update({
         'estado': 'cancelado',
         'motivoCancelacion': motivo,
-        'cancelledAt': DateTime.now(),
-        'updatedAt': DateTime.now(),
+        'cancelledAt': Timestamp.fromDate(now),
+        'updatedAt': Timestamp.fromDate(now),
       });
     } catch (e) {
       throw Exception('Error al cancelar evento: $e');
     }
   }
 
-
-  // Incrementar contador de asistentes
+  // =========================
+  // Incrementar/decrementar asistentes
+  // =========================
   Future<void> incrementAttendees(String eventId) async {
     try {
       await _firestore.collection('events').doc(eventId).update({
@@ -232,7 +269,6 @@ class EventService {
     }
   }
 
-  // Decrementar contador de asistentes
   Future<void> decrementAttendees(String eventId) async {
     try {
       await _firestore.collection('events').doc(eventId).update({
@@ -240,6 +276,83 @@ class EventService {
       });
     } catch (e) {
       throw Exception('Error al decrementar asistentes: $e');
+    }
+  }
+
+  // =========================
+  // Moderación: eventos pendientes
+  // =========================
+  Future<List<Event>> getPendingEvents({
+    String? institucion,
+    String? escuela,
+  }) async {
+    try {
+      Query<Map<String, dynamic>> query = _firestore
+          .collection('events')
+          .where('estadoModeracion', isEqualTo: 'pendiente')
+          .where('estado', isEqualTo: 'activo');
+
+      if (institucion != null) {
+        query = query.where('institucion', isEqualTo: institucion);
+      }
+      if (escuela != null) {
+        query = query.where('escuela', isEqualTo: escuela);
+      }
+
+      query = query.orderBy('createdAt');
+
+      final snapshot = await query.get();
+
+      return snapshot.docs
+          .map((doc) => Event.fromJson(doc.data(), doc.id))
+          .toList();
+    } catch (e) {
+      throw Exception('Error al obtener eventos pendientes: $e');
+    }
+  }
+
+  // =========================
+  // Aprobar evento
+  // =========================
+  Future<void> approveEvent({
+    required String eventId,
+    required String adminId,
+  }) async {
+    try {
+      final now = DateTime.now();
+      await _firestore.collection('events').doc(eventId).update({
+        'aprobado': true,
+        'estadoModeracion': 'aprobado',
+        'moderadorId': adminId,
+        'motivoRechazo': null,
+        'updatedAt': Timestamp.fromDate(now),
+        'fechaAprobacion': Timestamp.fromDate(now),
+      });
+    } catch (e) {
+      throw Exception('Error al aprobar evento: $e');
+    }
+  }
+
+  // =========================
+  // Rechazar evento
+  // =========================
+  Future<void> rejectEvent({
+    required String eventId,
+    required String adminId,
+    String? motivo,
+  }) async {
+    try {
+      final now = DateTime.now();
+      await _firestore.collection('events').doc(eventId).update({
+        'aprobado': false,
+        'estadoModeracion': 'rechazado',
+        'moderadorId': adminId,
+        'motivoRechazo': motivo,
+        'updatedAt': Timestamp.fromDate(now),
+        'fechaRechazo': Timestamp.fromDate(now),
+      });
+    } catch (e) {
+      throw Exception('Error al rechazar evento: $e');
     }
   }
 }

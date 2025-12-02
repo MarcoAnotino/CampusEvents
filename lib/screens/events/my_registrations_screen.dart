@@ -35,7 +35,6 @@ class _MyRegistrationsScreenState extends State<MyRegistrationsScreen> {
   @override
   void initState() {
     super.initState();
-    // Esperamos al primer frame para leer el AuthProvider con seguridad
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final auth = context.read<AuthProvider>().currentUser;
       if (auth != null) {
@@ -49,26 +48,21 @@ class _MyRegistrationsScreenState extends State<MyRegistrationsScreen> {
   Future<List<_RegistrationWithEvent>> _loadRegistrationsWithEvents(
       String userId,
       ) async {
-    // 1. Obtener registros del usuario
     final List<Registration> regs =
     await _regService.getUserRegistrations(userId);
 
     if (regs.isEmpty) return [];
 
-    // 2. Por cada registro, obtener el evento correspondiente
     final futures = regs.map((r) async {
-      final event = await _eventService.getEventById(r.eventoId); // Event?
-
-      // Si no existe el evento (fue borrado / no encontrado), lo saltamos
+      final event = await _eventService.getEventById(r.eventoId);
       if (event == null) return null;
 
       return _RegistrationWithEvent(
         registration: r,
-        event: event, // aquí ya es no-nulo
+        event: event,
       );
     }).toList();
 
-    // Filtramos los nulls y regresamos solo los que tienen Event
     final result = await Future.wait(futures);
     return result.whereType<_RegistrationWithEvent>().toList();
   }
@@ -114,7 +108,6 @@ class _MyRegistrationsScreenState extends State<MyRegistrationsScreen> {
       if (!mounted) return;
 
       if (success) {
-        // Recargamos la lista
         setState(() {
           _future = _loadRegistrationsWithEvents(auth.uid);
         });
@@ -135,6 +128,15 @@ class _MyRegistrationsScreenState extends State<MyRegistrationsScreen> {
         ),
       );
     }
+  }
+
+  // 🔹 Helper para miniatura
+  bool hasValidImage(String? url) {
+    if (url == null) return false;
+    final t = url.trim();
+    if (t.isEmpty) return false;
+    if (t.toLowerCase() == 'null') return false;
+    return true;
   }
 
   @override
@@ -252,9 +254,6 @@ class _MyRegistrationsScreenState extends State<MyRegistrationsScreen> {
               final item = items[index];
               final event = item.event;
 
-              // Si tu Registration tiene un campo estado, lo puedes usar aquí
-              const String estado = 'Registrado';
-
               return Card(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -266,91 +265,134 @@ class _MyRegistrationsScreenState extends State<MyRegistrationsScreen> {
                     context.push('/event-detail/${event.id}');
                   },
                   child: Padding(
-                    padding: const EdgeInsets.all(14.0),
-                    child: Column(
+                    padding: const EdgeInsets.all(12.0),
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Título
-                        Text(
-                          event.titulo,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                        // 🔹 Mini foto
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            color: Colors.blue.shade50,
+                            child: hasValidImage(event.imagen)
+                                ? Image.network(
+                              event.imagen!,
+                              fit: BoxFit.cover,
+                              errorBuilder:
+                                  (context, error, stackTrace) {
+                                return Icon(
+                                  Icons.image_not_supported,
+                                  size: 28,
+                                  color: Colors.blue.shade300,
+                                );
+                              },
+                            )
+                                : Icon(
+                              Icons.image,
+                              size: 28,
+                              color: Colors.blue.shade300,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(width: 12),
 
-                        // Fecha + ubicación
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.calendar_today_outlined,
-                              size: 16,
-                              color: Colors.grey.shade600,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${event.fecha.day.toString().padLeft(2, '0')}/'
-                                  '${event.fecha.month.toString().padLeft(2, '0')}/'
-                                  '${event.fecha.year}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey.shade700,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: 16,
-                              color: Colors.grey.shade600,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                event.ubicacion,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey.shade700,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-
-                        // Estado + botón cancelar
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.blue.shade50,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                estado,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.blue.shade700,
+                        // 🔹 Info principal
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Título
+                              Text(
+                                event.titulo,
+                                style: const TextStyle(
+                                  fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                 ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                            const Spacer(),
-                            TextButton(
-                              onPressed: () {
-                                _cancelRegistration(context, item);
-                              },
-                              style: TextButton.styleFrom(
-                                foregroundColor: Colors.red.shade700,
+                              const SizedBox(height: 4),
+
+                              // Fecha + ubicación
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.calendar_today_outlined,
+                                    size: 16,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${event.fecha.day.toString().padLeft(2, '0')}/'
+                                        '${event.fecha.month.toString().padLeft(2, '0')}/'
+                                        '${event.fecha.year}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey.shade700,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Icon(
+                                    Icons.location_on_outlined,
+                                    size: 16,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      event.ubicacion,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade700,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              child: const Text('Cancelar registro'),
-                            ),
-                          ],
+                              const SizedBox(height: 8),
+
+                              // Tipo de evento + botón cancelar
+                              Row(
+                                children: [
+                                  // Chip con tipo de evento (categoría)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.blue.shade50,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      event.categoria,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.blue.shade700,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  TextButton(
+                                    onPressed: () {
+                                      _cancelRegistration(context, item);
+                                    },
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: Colors.red.shade700,
+                                    ),
+                                    child: const Text(
+                                      'Cancelar registro',
+                                      style: TextStyle(fontSize: 13),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),

@@ -1,3 +1,4 @@
+// lib/models/event_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Event {
@@ -7,6 +8,7 @@ class Event {
   final String categoria;
   final DateTime fecha;
   final String hora;
+  final String? horaFin;
   final String ubicacion;
   final int capacidad;
   final int asistentes;
@@ -20,9 +22,15 @@ class Event {
   final String? institucion;
   final String? escuela;
 
-  // 🔴 Nuevos campos para cancelación
+  // Cancelación
   final String? motivoCancelacion;
   final DateTime? cancelledAt;
+
+  // Moderación / aprobación
+  final bool aprobado;              // true = visible para alumnos
+  final String? estadoModeracion;   // 'pendiente', 'aprobado', 'rechazado'
+  final String? moderadorId;        // uid del admin que aprobó/rechazó
+  final String? motivoRechazo;
 
   Event({
     required this.id,
@@ -31,6 +39,7 @@ class Event {
     required this.categoria,
     required this.fecha,
     required this.hora,
+    this.horaFin,
     required this.ubicacion,
     required this.capacidad,
     required this.asistentes,
@@ -41,13 +50,14 @@ class Event {
     this.updatedAt,
     this.institucion,
     this.escuela,
-
-    // nuevos
     this.motivoCancelacion,
     this.cancelledAt,
+    this.aprobado = true,
+    this.estadoModeracion,
+    this.moderadorId,
+    this.motivoRechazo,
   });
 
-  /// copyWith actualizado
   Event copyWith({
     String? id,
     String? titulo,
@@ -55,6 +65,7 @@ class Event {
     String? categoria,
     DateTime? fecha,
     String? hora,
+    String? horaFin,
     String? ubicacion,
     int? capacidad,
     int? asistentes,
@@ -67,6 +78,10 @@ class Event {
     String? escuela,
     String? motivoCancelacion,
     DateTime? cancelledAt,
+    bool? aprobado,
+    String? estadoModeracion,
+    String? moderadorId,
+    String? motivoRechazo,
   }) {
     return Event(
       id: id ?? this.id,
@@ -75,6 +90,7 @@ class Event {
       categoria: categoria ?? this.categoria,
       fecha: fecha ?? this.fecha,
       hora: hora ?? this.hora,
+      horaFin: horaFin ?? this.horaFin,
       ubicacion: ubicacion ?? this.ubicacion,
       capacidad: capacidad ?? this.capacidad,
       asistentes: asistentes ?? this.asistentes,
@@ -85,10 +101,12 @@ class Event {
       updatedAt: updatedAt ?? this.updatedAt,
       institucion: institucion ?? this.institucion,
       escuela: escuela ?? this.escuela,
-
-      // nuevos
       motivoCancelacion: motivoCancelacion ?? this.motivoCancelacion,
       cancelledAt: cancelledAt ?? this.cancelledAt,
+      aprobado: aprobado ?? this.aprobado,
+      estadoModeracion: estadoModeracion ?? this.estadoModeracion,
+      moderadorId: moderadorId ?? this.moderadorId,
+      motivoRechazo: motivoRechazo ?? this.motivoRechazo,
     );
   }
 
@@ -118,12 +136,16 @@ class Event {
     // updatedAt
     DateTime? updated;
     final rawUpdated = json['updatedAt'];
-    if (rawUpdated is Timestamp) updated = rawUpdated.toDate();
+    if (rawUpdated is Timestamp) {
+      updated = rawUpdated.toDate();
+    }
 
-    // 🔴 cancelledAt
+    // cancelledAt
     DateTime? cancelled;
     final rawCancelled = json['cancelledAt'];
-    if (rawCancelled is Timestamp) cancelled = rawCancelled.toDate();
+    if (rawCancelled is Timestamp) {
+      cancelled = rawCancelled.toDate();
+    }
 
     return Event(
       id: id,
@@ -132,9 +154,10 @@ class Event {
       categoria: json['categoria'] ?? '',
       fecha: fecha,
       hora: json['hora'] ?? '',
+      horaFin: json['horaFin'],
       ubicacion: json['ubicacion'] ?? '',
-      capacidad: json['capacidad'] ?? 0,
-      asistentes: json['asistentes'] ?? 0,
+      capacidad: (json['capacidad'] ?? 0) as int,
+      asistentes: (json['asistentes'] ?? 0) as int,
       organizadorId: json['organizadorId'] ?? '',
       imagen: json['imagen'],
       estado: json['estado'] ?? 'activo',
@@ -142,10 +165,12 @@ class Event {
       updatedAt: updated,
       institucion: json['institucion'],
       escuela: json['escuela'],
-
-      // nuevos
       motivoCancelacion: json['motivoCancelacion'],
       cancelledAt: cancelled,
+      aprobado: json['aprobado'] ?? true,
+      estadoModeracion: json['estadoModeracion'],
+      moderadorId: json['moderadorId'],
+      motivoRechazo: json['motivoRechazo'],
     );
   }
 
@@ -156,6 +181,7 @@ class Event {
       'categoria': categoria,
       'fecha': Timestamp.fromDate(fecha),
       'hora': hora,
+      'horaFin': horaFin,
       'ubicacion': ubicacion,
       'capacidad': capacidad,
       'asistentes': asistentes,
@@ -166,10 +192,12 @@ class Event {
       if (updatedAt != null) 'updatedAt': Timestamp.fromDate(updatedAt!),
       'institucion': institucion,
       'escuela': escuela,
-
-      // nuevos
-      if (motivoCancelacion != null) 'motivoCancelacion': motivoCancelacion,
+      'motivoCancelacion': motivoCancelacion,
       if (cancelledAt != null) 'cancelledAt': Timestamp.fromDate(cancelledAt!),
+      'aprobado': aprobado,
+      'estadoModeracion': estadoModeracion,
+      'moderadorId': moderadorId,
+      'motivoRechazo': motivoRechazo,
     };
   }
 }

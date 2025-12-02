@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 import '../../providers/auth_provider.dart';
 import '../../utils/institution_utils.dart';
-
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({Key? key}) : super(key: key);
@@ -13,15 +13,46 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AuthProvider>().clearError();
+    });
+  }
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _nameController = TextEditingController();
+
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   String _selectedRole = 'estudiante';
   String? _detectedInstitution;
   bool _isInstitutional = false;
+
+  // ========= NOMBRE =========
+  bool _isNameValid() => _nameController.text.trim().isNotEmpty;
+
+  // ========= CONTRASEÑA =========
+  bool _hasMinLength() => _passwordController.text.length >= 8;
+
+  bool _hasLetter() =>
+      RegExp(r'[A-Za-zÁÉÍÓÚáéíóúÑñ]').hasMatch(_passwordController.text);
+
+  bool _hasNumber() => RegExp(r'\d').hasMatch(_passwordController.text);
+
+  bool _hasSpecial() => RegExp(r'[^A-Za-z0-9]').hasMatch(_passwordController.text);
+
+
+  bool _isPasswordValid() {
+    return _hasMinLength() && _hasLetter() && _hasNumber() && _hasSpecial();
+  }
+
+  bool _doPasswordsMatch() {
+    return _passwordController.text == _confirmPasswordController.text;
+  }
 
   void _updateInstitution(String email) {
     final inst = detectInstitution(email.trim());
@@ -31,16 +62,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
   }
 
-  bool _isPasswordValid() {
-    return _passwordController.text.length >= 6;
-  }
-
-  bool _doPasswordsMatch() {
-    return _passwordController.text == _confirmPasswordController.text;
+  Widget _buildRuleRow(String text, bool met) {
+    return Row(
+      children: [
+        Icon(
+          met ? Icons.check_circle : Icons.cancel,
+          size: 16,
+          color: met ? Colors.green : Colors.red,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              color: met ? Colors.green : Colors.red,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final nameNotEmpty = _nameController.text.isNotEmpty;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Crear Cuenta'),
@@ -70,9 +117,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ),
                 const SizedBox(height: 30),
-                // Nombre Field
+
+                // ===== NOMBRE =====
                 TextField(
                   controller: _nameController,
+                  onChanged: (_) => setState(() {}),
+                  textCapitalization: TextCapitalization.words,
+                  inputFormatters: [
+                    // Solo letras (incluyendo acentos) y espacios
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r"[A-Za-zÁÉÍÓÚáéíóúÑñ\s]"),
+                    ),
+                  ],
                   decoration: InputDecoration(
                     labelText: 'Nombre Completo',
                     hintText: 'Juan Pérez',
@@ -88,15 +144,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                if (nameNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                    child: _buildRuleRow(
+                      'El nombre no debe contener números',
+                      _isNameValid(),
+                    ),
+                  ),
+
                 const SizedBox(height: 16),
-                // Email Field
+
+                // ===== EMAIL =====
                 TextField(
                   controller: _emailController,
                   onChanged: (value) {
                     _updateInstitution(value);
                     context.read<AuthProvider>().clearError();
                   },
-
                   decoration: InputDecoration(
                     labelText: 'Email Institucional',
                     hintText: 'juan@escuela.edu.mx',
@@ -120,9 +186,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     child: Row(
                       children: [
                         Icon(
-                          _isInstitutional ? Icons.check_circle : Icons.cancel,
+                          _isInstitutional
+                              ? Icons.check_circle
+                              : Icons.cancel,
                           size: 16,
-                          color: _isInstitutional ? Colors.green : Colors.red,
+                          color:
+                          _isInstitutional ? Colors.green : Colors.red,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -132,15 +201,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 : 'Solo se permiten correos institucionales UNAM, IPN o UAM',
                             style: TextStyle(
                               fontSize: 12,
-                              color: _isInstitutional ? Colors.green : Colors.red,
+                              color: _isInstitutional
+                                  ? Colors.green
+                                  : Colors.red,
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
+
                 const SizedBox(height: 16),
-                // Rol Dropdown
+
+                // ===== ROL =====
                 DropdownButtonFormField<String>(
                   value: _selectedRole,
                   decoration: InputDecoration(
@@ -174,8 +247,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     }
                   },
                 ),
+
                 const SizedBox(height: 16),
-                // Password Field
+
+                // ===== CONTRASEÑA =====
                 TextField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
@@ -208,36 +283,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                // Password requirements
+
+                // Reglas de contraseña (checklist)
                 if (_passwordController.text.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          _isPasswordValid()
-                              ? Icons.check_circle
-                              : Icons.cancel,
-                          size: 16,
-                          color: _isPasswordValid()
-                              ? Colors.green
-                              : Colors.red,
+                        _buildRuleRow(
+                          'Mínimo 8 caracteres',
+                          _hasMinLength(),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Mínimo 6 caracteres',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: _isPasswordValid()
-                                ? Colors.green
-                                : Colors.red,
-                          ),
+                        const SizedBox(height: 4),
+                        _buildRuleRow(
+                          'Debe incluir al menos una letra',
+                          _hasLetter(),
+                        ),
+                        const SizedBox(height: 4),
+                        _buildRuleRow(
+                          'Debe incluir al menos un número',
+                          _hasNumber(),
+                        ),
+                        const SizedBox(height: 4),
+                        _buildRuleRow(
+                          'Debe incluir al menos un símbolo especial',
+                          _hasSpecial(),
                         ),
                       ],
                     ),
                   ),
+
                 const SizedBox(height: 16),
-                // Confirm Password Field
+
+                // ===== CONFIRMAR CONTRASEÑA =====
                 TextField(
                   controller: _confirmPasswordController,
                   obscureText: _obscureConfirmPassword,
@@ -271,7 +350,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                // Password match indicator
+
                 if (_confirmPasswordController.text.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -299,13 +378,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ],
                     ),
                   ),
+
                 const SizedBox(height: 30),
-                // Consumer para acceder a AuthProvider
+
+                // ===== BOTÓN REGISTRO =====
                 Consumer<AuthProvider>(
                   builder: (context, authProvider, _) {
+                    final canSubmit =
+                        _isNameValid() &&
+                            _isPasswordValid() &&
+                            _doPasswordsMatch() &&
+                            _emailController.text.isNotEmpty &&
+                            _isInstitutional &&
+                            !authProvider.isLoading;
+
                     return Column(
                       children: [
-                        // Error message
                         if (authProvider.errorMessage != null)
                           Container(
                             padding: const EdgeInsets.all(12),
@@ -333,27 +421,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         if (authProvider.errorMessage != null)
                           const SizedBox(height: 16),
-                        // Register Button
                         SizedBox(
                           width: double.infinity,
                           height: 56,
                           child: ElevatedButton(
-                            onPressed: (!_isPasswordValid() ||
-                                !_doPasswordsMatch() ||
-                                _nameController.text.isEmpty ||
-                                _emailController.text.isEmpty ||
-                                !_isInstitutional ||
-                                authProvider.isLoading)
+                            onPressed: !canSubmit
                                 ? null
                                 : () async {
                               final institucion =
-                              detectInstitution(_emailController.text.trim());
+                              detectInstitution(
+                                _emailController.text.trim(),
+                              );
 
-                              // 👇 guardamos el router ANTES del await
                               final router = GoRouter.of(context);
 
-                              final success = await authProvider.register(
-                                email: _emailController.text.trim(),
+                              final success =
+                              await authProvider.register(
+                                email:
+                                _emailController.text.trim(),
                                 password: _passwordController.text,
                                 nombre: _nameController.text.trim(),
                                 rol: _selectedRole,
@@ -364,11 +449,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 router.go('/select-school');
                               }
                             },
-
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.blue.shade700,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius:
+                                BorderRadius.circular(12),
                               ),
                             ),
                             child: authProvider.isLoading
@@ -377,7 +462,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               width: 24,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
+                                valueColor:
+                                AlwaysStoppedAnimation<Color>(
                                   Colors.white,
                                 ),
                               ),
@@ -392,13 +478,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ),
                         ),
-
                       ],
                     );
                   },
                 ),
+
                 const SizedBox(height: 16),
-                // Login Link
+
+                // ===== LINK LOGIN =====
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [

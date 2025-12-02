@@ -1,7 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
+
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../models/user_model.dart'; // AppUser
@@ -24,6 +26,21 @@ class AuthProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isAuthenticated => _currentUser != null;
 
+  // ========= Helpers internos =========
+  void _setLoading(bool value) {
+    _isLoading = value;
+    notifyListeners();
+  }
+
+  void _setError(String? message) {
+    _errorMessage = message;
+    notifyListeners();
+  }
+
+  void clearError() {
+    _setError(null);
+  }
+
   // =========================
   // Registro
   // =========================
@@ -34,16 +51,14 @@ class AuthProvider extends ChangeNotifier {
     required String rol,
     String? institucion, // opcional; se recalcula igual
   }) async {
-    try {
-      _isLoading = true;
-      notifyListeners();
+    _setLoading(true);
+    clearError();
 
+    try {
       // Validación de correo institucional
       if (!isInstitutionalEmail(email)) {
-        _errorMessage =
-        'Solo se permiten correos institucionales UNAM, IPN o UAM.';
-        _isLoading = false;
-        notifyListeners();
+        _setError('Solo se permiten correos institucionales UNAM, IPN o UAM.');
+        _setLoading(false);
         return false;
       }
 
@@ -73,14 +88,41 @@ class AuthProvider extends ChangeNotifier {
       await _firestore.collection('users').doc(cred.user!.uid).set(userDoc);
 
       _currentUser = AppUser.fromJson(userDoc);
-      _errorMessage = null;
-      _isLoading = false;
-      notifyListeners();
+      _setError(null);
+      _setLoading(false);
       return true;
+    } on FirebaseAuthException catch (e) {
+      // Manejo específico de errores de registro
+      switch (e.code) {
+        case 'email-already-in-use':
+          _setError('Este correo ya está registrado.');
+          break;
+        case 'invalid-email':
+          _setError('El correo no tiene un formato válido.');
+          break;
+        case 'weak-password':
+          _setError('La contraseña es demasiado débil.');
+          break;
+        case 'network-request-failed':
+          _setError(
+            'No hay conexión a internet. Verifica tu red e inténtalo de nuevo.',
+          );
+          break;
+        default:
+          _setError('No se pudo crear la cuenta. Intenta de nuevo.');
+      }
+      _setLoading(false);
+      return false;
+    } on SocketException {
+      _setError(
+        'No hay conexión a internet. Verifica tu red e inténtalo de nuevo.',
+      );
+      _setLoading(false);
+      return false;
     } catch (e) {
-      _errorMessage = 'Error al registrar usuario: $e';
-      _isLoading = false;
-      notifyListeners();
+      // Cualquier otro error inesperado
+      _setError('Ocurrió un error al registrar al usuario. Intenta de nuevo.');
+      _setLoading(false);
       return false;
     }
   }
@@ -89,34 +131,70 @@ class AuthProvider extends ChangeNotifier {
   // Login
   // =========================
   Future<bool> login(String email, String password) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    clearError();
 
     try {
+      // IMPORTANTE:
+      // Asegúrate de que AuthService.login NO envuelva los errores
+      // en Exception genérica tipo: Exception('Error en login: $e')
+      // sino que deje pasar FirebaseAuthException y SocketException.
       final user = await _authService.login(email, password);
-      _currentUser = user;
 
+      _currentUser = user;
       await _notificationService.subscribeToUserNotifications(user.uid);
 
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
       return true;
+    } on FirebaseAuthException catch (e) {
+      // Errores típicos de login
+      switch (e.code) {
+        case 'user-not-found':
+          _setError('No existe una cuenta con ese correo.');
+          break;
+        case 'wrong-password':
+        case 'invalid-credential': // 👈 AQUÍ EL CAMBIO
+          _setError('Correo o contraseña incorrectos.');
+          break;
+        case 'invalid-email':
+          _setError('El correo no tiene un formato válido.');
+          break;
+        case 'user-disabled':
+          _setError('Esta cuenta ha sido deshabilitada.');
+          break;
+        case 'network-request-failed':
+          _setError(
+            'No hay conexión a internet. Verifica tu red e inténtalo de nuevo.',
+          );
+          break;
+        default:
+          _setError('No se pudo iniciar sesión. Intenta de nuevo.');
+      }
+    } on SocketException {
+      _setError(
+        'No hay conexión a internet. Verifica tu red e inténtalo de nuevo.',
+      );
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
-      return false;
+      // Si AuthService.login aún lanza Exception('Error en login: ...')
+      // llegaremos aquí. No mostramos el mensaje feo.
+      _setError('No se pudo iniciar sesión. Intenta de nuevo.');
     }
+
+    _setLoading(false);
+    return false;
   }
 
   // =========================
   // Logout
   // =========================
   Future<void> logout() async {
+    _setLoading(true);
+    clearError();
+
     await _authService.logout();
     _currentUser = null;
-    _errorMessage = null;
+
+    _setLoading(false);
     notifyListeners();
   }
 
@@ -124,16 +202,15 @@ class AuthProvider extends ChangeNotifier {
   // Reset password
   // =========================
   Future<bool> resetPassword(String email) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    clearError();
 
     try {
       await _authService.resetPassword(email);
+      _setLoading(false);
       return true;
     } on FirebaseAuthException catch (e) {
       String msg;
-
       switch (e.code) {
         case 'invalid-email':
           msg = 'El correo no tiene un formato válido.';
@@ -150,15 +227,19 @@ class AuthProvider extends ChangeNotifier {
         default:
           msg = 'Ocurrió un error al enviar el correo de recuperación.';
       }
-
-      _errorMessage = msg;
+      _setError(msg);
+      _setLoading(false);
+      return false;
+    } on SocketException {
+      _setError(
+        'No hay conexión a internet. Verifica tu red e inténtalo de nuevo.',
+      );
+      _setLoading(false);
       return false;
     } catch (e) {
-      _errorMessage = 'Error inesperado: $e';
+      _setError('Error inesperado. Intenta de nuevo.');
+      _setLoading(false);
       return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
     }
   }
 
@@ -168,12 +249,10 @@ class AuthProvider extends ChangeNotifier {
   Future<void> updateUserSchool(String escuela) async {
     if (_currentUser == null) return;
 
-    await _firestore
-        .collection('users')
-        .doc(_currentUser!.uid)
-        .update({'escuela': escuela});
+    await _firestore.collection('users').doc(_currentUser!.uid).update({
+      'escuela': escuela,
+    });
 
-    // Usamos copyWith para no perder otros campos
     _currentUser = _currentUser!.copyWith(escuela: escuela);
     notifyListeners();
   }
@@ -188,9 +267,8 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     if (_currentUser == null) return false;
 
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    clearError();
 
     try {
       await _authService.updateProfile(
@@ -200,30 +278,18 @@ class AuthProvider extends ChangeNotifier {
         intereses: intereses,
       );
 
-      // Actualizar en memoria
       _currentUser = _currentUser!.copyWith(
         nombre: nombre,
         foto: foto ?? _currentUser!.foto,
         intereses: intereses ?? _currentUser!.intereses,
       );
 
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
       return true;
     } catch (e) {
-      _errorMessage = 'Error al actualizar perfil: $e';
-      _isLoading = false;
-      notifyListeners();
+      _setError('Error al actualizar perfil. Intenta de nuevo.');
+      _setLoading(false);
       return false;
     }
-  }
-
-
-  // =========================
-  // Limpiar error
-  // =========================
-  void clearError() {
-    _errorMessage = null;
-    notifyListeners();
   }
 }

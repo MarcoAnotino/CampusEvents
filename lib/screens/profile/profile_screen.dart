@@ -5,6 +5,33 @@ import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/user_model.dart';
 
+
+String roleLabel(AppUser user) {
+  switch (user.rol) {
+    case 'admin':
+      return 'Administrador';
+    case 'organizador':
+      return 'Organizador de eventos';
+    default:
+      return 'Estudiante';
+  }
+}
+
+Color roleColor(AppUser user) {
+  switch (user.rol) {
+    case 'admin':
+      return Colors.red.shade700;
+    case 'organizador':
+      return Colors.orange.shade700;
+    case 'estudiante':
+      return Colors.blue.shade700;
+    default:
+      return Colors.grey.shade700;
+  }
+}
+
+
+
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -104,16 +131,15 @@ class ProfileScreen extends StatelessWidget {
                   color: Colors.blue.shade50,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(
-                  user.rol == 'organizador'
-                      ? 'Organizador de eventos'
-                      : 'Estudiante',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.blue.shade700,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                  child: Text(
+                    roleLabel(user),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: roleColor(user),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+
               ),
             ],
           ),
@@ -228,6 +254,9 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Widget _buildActions(BuildContext context, AppUser user) {
+    final bool isOrganizer = user.rol == 'organizador';
+    final bool isAdmin = user.rol == 'admin';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -239,6 +268,8 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+
+        // Editar perfil (para todos)
         ListTile(
           leading: const Icon(Icons.edit_outlined),
           title: const Text('Editar perfil'),
@@ -247,24 +278,56 @@ class ProfileScreen extends StatelessWidget {
             context.push('/edit-profile');
           },
         ),
-        ListTile(
-          leading: const Icon(Icons.location_city_outlined),
-          title: const Text('Cambiar escuela'),
-          subtitle: Text(
-            user.escuela == null
-                ? 'Seleccionar escuela/facultad'
-                : 'Actual: ${user.escuela}',
+
+        // Cambiar escuela (para estudiantes)
+        if (!isOrganizer && !isAdmin)
+          ListTile(
+            leading: const Icon(Icons.location_city_outlined),
+            title: const Text('Cambiar escuela'),
+            subtitle: Text(
+              user.escuela == null
+                  ? 'Seleccionar escuela/facultad'
+                  : 'Actual: ${user.escuela}',
+            ),
+            onTap: () {
+              context.push('/select-school');
+            },
           ),
-          onTap: () {
-            context.push('/select-school');
-          },
-        ),
+
+        // Panel de eventos pendientes SOLO admin
+        if (isAdmin)
+          ListTile(
+            leading: const Icon(Icons.fact_check_outlined),
+            title: const Text('Eventos pendientes por aprobar'),
+            subtitle: const Text(
+                'Revisa y aprueba eventos de tu institución/escuela'),
+            onTap: () {
+              context.push('/admin-pending-events');
+            },
+          ),
+
+        // Mis eventos registrados SOLO para estudiantes
+        if (!isOrganizer && !isAdmin)
+          ListTile(
+            leading: const Icon(Icons.event_available_outlined),
+            title: const Text('Mis eventos registrados'),
+            subtitle:
+            const Text('Ver los eventos donde estás registrado'),
+            onTap: () {
+              context.push('/my-registrations');
+            },
+          ),
+
+        const Divider(height: 24),
+
+        // Cerrar sesión (para todos)
         ListTile(
-          leading: const Icon(Icons.event_available_outlined),
-          title: const Text('Mis eventos registrados'),
-          subtitle: const Text('Ver los eventos donde estás registrado'),
+          leading: const Icon(Icons.logout),
+          title: const Text('Cerrar sesión'),
+          subtitle: const Text('Salir de CampusEvents en este dispositivo'),
           onTap: () {
-            context.push('/my-registrations');
+            context.read<AuthProvider>().logout();
+            context.go('/'); // te lleva a la pantalla de inicio/login
           },
         ),
       ],

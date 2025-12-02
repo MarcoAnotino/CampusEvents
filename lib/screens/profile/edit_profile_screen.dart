@@ -77,9 +77,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       final ref = FirebaseStorage.instance
           .ref()
-          .child('user-avatars')
+          .child('user-profiles')
           .child(user.uid)
           .child(fileName);
+
+      print('-------------------------------------------');
+      print('Subiendo avatar a: ${ref.fullPath}');
+      print('Archivo local: ${file.path}');
+      print('-------------------------------------------');
 
       await ref.putFile(file);
       final url = await ref.getDownloadURL();

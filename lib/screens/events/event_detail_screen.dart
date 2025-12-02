@@ -9,10 +9,7 @@ import '../../providers/registration_provider.dart';
 import '../../models/event_model.dart';
 
 class EventDetailScreen extends StatefulWidget {
-  const EventDetailScreen({
-    super.key,
-    required this.eventId,
-  });
+  const EventDetailScreen({super.key, required this.eventId});
 
   final String eventId;
 
@@ -80,14 +77,28 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
           final Event event = eventProvider.selectedEvent!;
           final dateFormat = DateFormat('EEEE, d MMMM yyyy', 'es_ES');
-          final capacityPercentage =
-          event.capacidad > 0 ? event.asistentes / event.capacidad : 0.0;
+          final capacityPercentage = event.capacidad > 0
+              ? event.asistentes / event.capacidad
+              : 0.0;
 
           final isFull = event.asistentes >= event.capacidad;
           final auth = context.watch<AuthProvider>().currentUser;
           final bool isOrganizer =
               auth != null && auth.uid == event.organizadorId;
           final bool isCancelled = event.estado == 'cancelado';
+          final bool isAdmin = auth?.rol == 'admin';
+
+          final bool isRejected =
+              !event.aprobado && event.estadoModeracion == 'rechazado';
+
+          final bool isPendingModeration =
+              !event.aprobado &&
+              (event.estadoModeracion == 'pendiente' ||
+                  event.estadoModeracion == null);
+
+          final horaTexto = (event.horaFin != null && event.horaFin!.isNotEmpty)
+              ? '${event.hora} - ${event.horaFin}'
+              : event.hora;
 
           return CustomScrollView(
             slivers: [
@@ -95,26 +106,31 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               SliverAppBar(
                 expandedHeight: 250,
                 pinned: true,
+                title: Text(
+                  event.titulo,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 flexibleSpace: FlexibleSpaceBar(
                   background: Container(
                     color: Colors.blue.shade100,
                     child: hasValidImage(event.imagen)
                         ? Image.network(
-                      event.imagen!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Icon(
-                          Icons.image_not_supported,
-                          size: 100,
-                          color: Colors.blue.shade300,
-                        );
-                      },
-                    )
+                            event.imagen!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Icon(
+                                Icons.image_not_supported,
+                                size: 100,
+                                color: Colors.blue.shade300,
+                              );
+                            },
+                          )
                         : Icon(
-                      Icons.image_not_supported,
-                      size: 100,
-                      color: Colors.blue.shade300,
-                    ),
+                            Icons.image_not_supported,
+                            size: 100,
+                            color: Colors.blue.shade300,
+                          ),
                   ),
                 ),
               ),
@@ -127,6 +143,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // 🔴 Banner de evento cancelado
+                      // 🔴 Banner de evento cancelado / rechazado / pendiente
                       if (isCancelled)
                         Container(
                           width: double.infinity,
@@ -146,7 +163,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                               Expanded(
                                 child: Text(
                                   event.motivoCancelacion != null &&
-                                      event.motivoCancelacion!.trim().isNotEmpty
+                                          event.motivoCancelacion!
+                                              .trim()
+                                              .isNotEmpty
                                       ? 'Este evento fue cancelado: ${event.motivoCancelacion}'
                                       : 'Este evento fue cancelado por el organizador.',
                                   style: TextStyle(
@@ -157,29 +176,113 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                               ),
                             ],
                           ),
+                        )
+                      else if (isRejected)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade100,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.block_outlined,
+                                color: Colors.red.shade700,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  event.motivoRechazo != null &&
+                                          event.motivoRechazo!.trim().isNotEmpty
+                                      ? 'Este evento fue rechazado por el administrador: ${event.motivoRechazo}'
+                                      : 'Este evento fue rechazado por el administrador.',
+                                  style: TextStyle(
+                                    color: Colors.red.shade700,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (isPendingModeration)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.shade100,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.hourglass_top_outlined,
+                                color: Colors.orange.shade700,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Este evento está pendiente de aprobación por un administrador. '
+                                  'Los estudiantes aún no pueden verlo en el listado público.',
+                                  style: TextStyle(
+                                    color: Colors.orange.shade800,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
 
                       // Categoría
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.shade100,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          event.categoria,
-                          style: TextStyle(
-                            color: Colors.blue.shade700,
-                            fontWeight: FontWeight.w500,
-                            fontSize: 12,
+                      // Categoría + estado de cupo
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.blue.shade100,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              event.categoria,
+                              style: TextStyle(
+                                color: Colors.blue.shade700,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          if (!isCancelled && isFull)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.red.shade100,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                'Evento lleno',
+                                style: TextStyle(
+                                  color: Colors.red.shade700,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 12),
-
                       // Título
                       Text(
                         event.titulo,
@@ -200,7 +303,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       _buildDetailItem(
                         icon: Icons.access_time_outlined,
                         label: 'Hora',
-                        value: event.hora,
+                        value: horaTexto,
                       ),
                       const SizedBox(height: 12),
                       _buildDetailItem(
@@ -209,7 +312,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         value: event.ubicacion,
                       ),
                       const SizedBox(height: 24),
-
                       // Capacidad
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,6 +352,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                               ),
                             ),
                           ),
+                          if (!isCancelled && isFull) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Este evento ya no tiene lugares disponibles.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.red.shade700,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 24),
@@ -278,7 +391,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       // ======================
                       if (!_checkingRegistration) ...[
                         if (isOrganizer)
-                        // 🔹 Vista ORGANIZADOR
+                          // 🔹 Vista ORGANIZADOR
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -298,7 +411,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                 child: OutlinedButton.icon(
                                   onPressed: () {
                                     context.push(
-                                        '/event-attendees/${event.id}');
+                                      '/event-attendees/${event.id}',
+                                    );
                                   },
                                   icon: const Icon(Icons.people_alt_outlined),
                                   label: const Text('Ver asistentes'),
@@ -326,48 +440,42 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                   child: ElevatedButton.icon(
                                     onPressed: () async {
                                       final motivoController =
-                                      TextEditingController();
+                                          TextEditingController();
 
-                                      final confirmed =
-                                      await showDialog<bool>(
+                                      final confirmed = await showDialog<bool>(
                                         context: context,
                                         builder: (ctx) => AlertDialog(
-                                          title:
-                                          const Text('Cancelar evento'),
+                                          title: const Text('Cancelar evento'),
                                           content: Column(
                                             mainAxisSize: MainAxisSize.min,
                                             crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                                CrossAxisAlignment.start,
                                             children: [
                                               const Text(
                                                 '¿Seguro que quieres cancelar este evento? '
-                                                    'Los estudiantes ya no podrán registrarse.',
+                                                'Los estudiantes ya no podrán registrarse.',
                                               ),
                                               const SizedBox(height: 12),
                                               TextField(
-                                                controller:
-                                                motivoController,
+                                                controller: motivoController,
                                                 decoration:
-                                                const InputDecoration(
-                                                  labelText:
-                                                  'Motivo (opcional)',
-                                                ),
+                                                    const InputDecoration(
+                                                      labelText:
+                                                          'Motivo (opcional)',
+                                                    ),
                                               ),
                                             ],
                                           ),
                                           actions: [
                                             TextButton(
                                               onPressed: () =>
-                                                  Navigator.of(ctx)
-                                                      .pop(false),
+                                                  Navigator.of(ctx).pop(false),
                                               child: const Text('No'),
                                             ),
                                             TextButton(
                                               onPressed: () =>
-                                                  Navigator.of(ctx)
-                                                      .pop(true),
-                                              child: const Text(
-                                                  'Sí, cancelar'),
+                                                  Navigator.of(ctx).pop(true),
+                                              child: const Text('Sí, cancelar'),
                                             ),
                                           ],
                                         ),
@@ -379,23 +487,23 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                         await context
                                             .read<EventProvider>()
                                             .cancelEvent(
-                                          event.id,
-                                          motivo: motivoController
-                                              .text
-                                              .trim()
-                                              .isEmpty
-                                              ? null
-                                              : motivoController.text
-                                              .trim(),
-                                        );
+                                              event.id,
+                                              motivo:
+                                                  motivoController.text
+                                                      .trim()
+                                                      .isEmpty
+                                                  ? null
+                                                  : motivoController.text
+                                                        .trim(),
+                                            );
 
                                         if (!mounted) return;
 
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           const SnackBar(
-                                            content:
-                                            Text('Evento cancelado'),
+                                            content: Text('Evento cancelado'),
                                             backgroundColor: Colors.red,
                                           ),
                                         );
@@ -404,29 +512,28 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                         context.pop();
                                       } catch (e) {
                                         if (!mounted) return;
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           SnackBar(
                                             content: Text(
-                                                'Error al cancelar: $e'),
+                                              'Error al cancelar: $e',
+                                            ),
                                             backgroundColor: Colors.red,
                                           ),
                                         );
                                       }
                                     },
                                     icon: const Icon(Icons.cancel_outlined),
-                                    label:
-                                    const Text('Cancelar evento'),
+                                    label: const Text('Cancelar evento'),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor:
-                                      Colors.red.shade600,
+                                      backgroundColor: Colors.red.shade600,
                                     ),
                                   ),
                                 ),
                               if (isCancelled)
                                 Padding(
-                                  padding:
-                                  const EdgeInsets.only(top: 8.0),
+                                  padding: const EdgeInsets.only(top: 8.0),
                                   child: Text(
                                     'Este evento ya está cancelado.',
                                     style: TextStyle(
@@ -438,29 +545,184 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                 ),
                             ],
                           )
-                        else if (!isCancelled)
-                        // 🔹 Vista ESTUDIANTE (solo si NO está cancelado)
+                        else if (isAdmin)
+                        //  Vista ADMIN
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Divider(height: 32),
+
+                              if (isPendingModeration) ...[
+                                const Text(
+                                  'Acciones de administrador',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+
+                                // Botón RECHAZAR
+                                SizedBox(
+                                  height: 48,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () async {
+                                      final motivoController = TextEditingController();
+
+                                      final confirmed = await showDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title: const Text('Rechazar evento'),
+                                          content: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '¿Seguro que deseas rechazar "${event.titulo}"?',
+                                              ),
+                                              const SizedBox(height: 8),
+                                              TextField(
+                                                controller: motivoController,
+                                                decoration: const InputDecoration(
+                                                  labelText: 'Motivo (opcional)',
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx).pop(false),
+                                              child: const Text('Cancelar'),
+                                            ),
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx).pop(true),
+                                              child: const Text('Rechazar'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+
+                                      if (confirmed != true) return;
+
+                                      final authProvider = context.read<AuthProvider>();
+                                      final admin = authProvider.currentUser;
+                                      if (admin == null) return;
+
+                                      final success = await context
+                                          .read<EventProvider>()
+                                          .rejectEventAsAdmin(
+                                        eventId: event.id,
+                                        adminId: admin.uid,
+                                        motivo: motivoController.text.trim().isEmpty
+                                            ? null
+                                            : motivoController.text.trim(),
+                                      );
+
+                                      if (!mounted) return;
+
+                                      if (success) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Evento rechazado'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(Icons.close),
+                                    label: const Text('Rechazar'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.red.shade700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+
+                                // Botón APROBAR
+                                SizedBox(
+                                  height: 48,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () async {
+                                      final authProvider = context.read<AuthProvider>();
+                                      final admin = authProvider.currentUser;
+                                      if (admin == null) return;
+
+                                      final success = await context
+                                          .read<EventProvider>()
+                                          .approveEventAsAdmin(
+                                        eventId: event.id,
+                                        adminId: admin.uid,
+                                      );
+
+                                      if (!mounted) return;
+
+                                      if (success) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Evento aprobado'),
+                                            backgroundColor: Colors.green,
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(Icons.check),
+                                    label: const Text('Aprobar'),
+                                  ),
+                                ),
+                              ]
+                              else ...[
+                                // Estado cuando NO está pendiente (ya aprobado o rechazado)
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.blue.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.admin_panel_settings_outlined,
+                                        color: Colors.blue.shade700,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          isRejected
+                                              ? 'Este evento fue rechazado. Puedes ver los detalles o modificarlo desde el panel de administración.'
+                                              : 'Este evento ya fue moderado por un administrador.',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.blue.shade700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          )
+
+                        else if (!isCancelled && event.aprobado)
+                          //  Vista ESTUDIANTE (solo si NO está cancelado)
                           Consumer<RegistrationProvider>(
                             builder: (context, registrationProvider, _) {
                               return Column(
                                 children: [
-                                  if (registrationProvider
-                                      .errorMessage !=
-                                      null)
+                                  if (registrationProvider.errorMessage != null)
                                     Container(
-                                      padding:
-                                      const EdgeInsets.all(12),
+                                      padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
                                         color: Colors.red.shade100,
-                                        borderRadius:
-                                        BorderRadius.circular(8),
+                                        borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Row(
                                         children: [
                                           Icon(
                                             Icons.error_outline,
-                                            color:
-                                            Colors.red.shade700,
+                                            color: Colors.red.shade700,
                                           ),
                                           const SizedBox(width: 12),
                                           Expanded(
@@ -468,139 +730,129 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                               registrationProvider
                                                   .errorMessage!,
                                               style: TextStyle(
-                                                color: Colors
-                                                    .red.shade700,
+                                                color: Colors.red.shade700,
                                               ),
                                             ),
                                           ),
                                         ],
                                       ),
                                     ),
-                                  if (registrationProvider
-                                      .errorMessage !=
-                                      null)
+                                  if (registrationProvider.errorMessage != null)
                                     const SizedBox(height: 16),
                                   SizedBox(
                                     width: double.infinity,
                                     height: 56,
                                     child: ElevatedButton(
-                                      onPressed: _isRegistered ||
-                                          isFull ||
-                                          registrationProvider
-                                              .isLoading
+                                      onPressed:
+                                          _isRegistered ||
+                                              isFull ||
+                                              registrationProvider.isLoading
                                           ? null
                                           : () async {
-                                        final authProvider =
-                                        context.read<
-                                            AuthProvider>();
-                                        final eventProvider =
-                                        context.read<
-                                            EventProvider>();
+                                              final authProvider = context
+                                                  .read<AuthProvider>();
+                                              final eventProvider = context
+                                                  .read<EventProvider>();
 
-                                        if (authProvider
-                                            .currentUser ==
-                                            null) {
-                                          ScaffoldMessenger.of(
-                                              context)
-                                              .showSnackBar(
-                                            const SnackBar(
-                                              content: Text(
-                                                'Debes iniciar sesión para registrarte',
-                                              ),
-                                            ),
-                                          );
-                                          return;
-                                        }
+                                              if (authProvider.currentUser ==
+                                                  null) {
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      'Debes iniciar sesión para registrarte',
+                                                    ),
+                                                  ),
+                                                );
+                                                return;
+                                              }
 
-                                        final currentUser = authProvider.currentUser;
-                                        if (currentUser == null) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            const SnackBar(
-                                              content: Text('Debes iniciar sesión para registrarte'),
-                                            ),
-                                          );
-                                          return;
-                                        }
+                                              final currentUser =
+                                                  authProvider.currentUser;
+                                              if (currentUser == null) {
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      'Debes iniciar sesión para registrarte',
+                                                    ),
+                                                  ),
+                                                );
+                                                return;
+                                              }
 
-                                        final success = await registrationProvider.registerToEvent(
-                                          currentUser,
-                                          widget.eventId,
-                                        );
+                                              final success =
+                                                  await registrationProvider
+                                                      .registerToEvent(
+                                                        currentUser,
+                                                        widget.eventId,
+                                                      );
 
+                                              if (!mounted) return;
 
-                                        if (!mounted) return;
+                                              if (success) {
+                                                await eventProvider
+                                                    .fetchEventById(
+                                                      widget.eventId,
+                                                    );
 
-                                        if (success) {
-                                          await eventProvider
-                                              .fetchEventById(
-                                              widget
-                                                  .eventId);
+                                                if (!mounted) return;
 
-                                          if (!mounted) return;
+                                                setState(() {
+                                                  _isRegistered = true;
+                                                });
 
-                                          setState(() {
-                                            _isRegistered =
-                                            true;
-                                          });
-
-                                          ScaffoldMessenger.of(
-                                              context)
-                                              .showSnackBar(
-                                            const SnackBar(
-                                              content: Text(
-                                                '¡Te has registrado exitosamente!',
-                                              ),
-                                              backgroundColor:
-                                              Colors.green,
-                                            ),
-                                          );
-                                        }
-                                      },
-                                      style:
-                                      ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                        _isRegistered
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      '¡Te has registrado exitosamente!',
+                                                    ),
+                                                    backgroundColor:
+                                                        Colors.green,
+                                                  ),
+                                                );
+                                              }
+                                            },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: _isRegistered
                                             ? Colors.grey
                                             : isFull
-                                            ? Colors
-                                            .red.shade700
-                                            : Colors
-                                            .blue.shade700,
-                                        shape:
-                                        RoundedRectangleBorder(
-                                          borderRadius:
-                                          BorderRadius.circular(
-                                              12),
+                                            ? Colors.red.shade700
+                                            : Colors.blue.shade700,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                         ),
                                       ),
-                                      child: registrationProvider
-                                          .isLoading
+                                      child: registrationProvider.isLoading
                                           ? const SizedBox(
-                                        height: 24,
-                                        width: 24,
-                                        child:
-                                        CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          valueColor:
-                                          AlwaysStoppedAnimation<
-                                              Color>(
-                                              Colors.white),
-                                        ),
-                                      )
+                                              height: 24,
+                                              width: 24,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                valueColor:
+                                                    AlwaysStoppedAnimation<
+                                                      Color
+                                                    >(Colors.white),
+                                              ),
+                                            )
                                           : Text(
-                                        _isRegistered
-                                            ? 'Ya estás registrado'
-                                            : isFull
-                                            ? 'Evento Lleno'
-                                            : 'Registrarse',
-                                        style:
-                                        const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight:
-                                          FontWeight.bold,
-                                          color: Colors.white,
-                                        ),
-                                      ),
+                                              _isRegistered
+                                                  ? 'Ya estás registrado'
+                                                  : isFull
+                                                  ? 'Evento Lleno'
+                                                  : 'Registrarse',
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white,
+                                              ),
+                                            ),
                                     ),
                                   ),
                                   if (_isRegistered) ...[
@@ -610,75 +862,64 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                       height: 56,
                                       child: OutlinedButton(
                                         onPressed:
-                                        registrationProvider
-                                            .isLoading
+                                            registrationProvider.isLoading
                                             ? null
                                             : () async {
-                                          final authProvider =
-                                          context.read<
-                                              AuthProvider>();
-                                          final eventProvider =
-                                          context.read<
-                                              EventProvider>();
+                                                final authProvider = context
+                                                    .read<AuthProvider>();
+                                                final eventProvider = context
+                                                    .read<EventProvider>();
 
-                                          final success =
-                                          await registrationProvider
-                                              .cancelRegistration(
-                                            authProvider
-                                                .currentUser!
-                                                .uid,
-                                            widget.eventId,
-                                          );
+                                                final success =
+                                                    await registrationProvider
+                                                        .cancelRegistration(
+                                                          authProvider
+                                                              .currentUser!
+                                                              .uid,
+                                                          widget.eventId,
+                                                        );
 
-                                          if (!mounted)
-                                            return;
+                                                if (!mounted) return;
 
-                                          if (success) {
-                                            await eventProvider
-                                                .fetchEventById(
-                                                widget
-                                                    .eventId);
+                                                if (success) {
+                                                  await eventProvider
+                                                      .fetchEventById(
+                                                        widget.eventId,
+                                                      );
 
-                                            if (!mounted)
-                                              return;
+                                                  if (!mounted) return;
 
-                                            setState(() {
-                                              _isRegistered =
-                                              false;
-                                            });
+                                                  setState(() {
+                                                    _isRegistered = false;
+                                                  });
 
-                                            ScaffoldMessenger
-                                                .of(
-                                                context)
-                                                .showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                    'Registro cancelado'),
-                                              ),
-                                            );
-                                          }
-                                        },
-                                        style:
-                                        OutlinedButton.styleFrom(
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    const SnackBar(
+                                                      content: Text(
+                                                        'Registro cancelado',
+                                                      ),
+                                                    ),
+                                                  );
+                                                }
+                                              },
+                                        style: OutlinedButton.styleFrom(
                                           side: BorderSide(
-                                            color:
-                                            Colors.red.shade700,
+                                            color: Colors.red.shade700,
                                           ),
-                                          shape:
-                                          RoundedRectangleBorder(
-                                            borderRadius:
-                                            BorderRadius.circular(
-                                                12),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                         ),
                                         child: Text(
                                           'Cancelar Registro',
                                           style: TextStyle(
                                             fontSize: 16,
-                                            fontWeight:
-                                            FontWeight.bold,
-                                            color: Colors
-                                                .red.shade700,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.red.shade700,
                                           ),
                                         ),
                                       ),
@@ -709,11 +950,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          icon,
-          size: 20,
-          color: Colors.blue.shade700,
-        ),
+        Icon(icon, size: 20, color: Colors.blue.shade700),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

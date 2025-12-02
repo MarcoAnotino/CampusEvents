@@ -29,6 +29,7 @@ class _EditEventScreenState extends State<EditEventScreen> {
   final _locationController = TextEditingController();
   final _capacityController = TextEditingController();
   final _timeController = TextEditingController();
+  final _endTimeController = TextEditingController();
   final _imageUrlController = TextEditingController();
 
   DateTime? _selectedDate;
@@ -68,6 +69,7 @@ class _EditEventScreenState extends State<EditEventScreen> {
     _locationController.text = event.ubicacion;
     _capacityController.text = event.capacidad.toString();
     _timeController.text = event.hora;
+    _endTimeController.text = event.horaFin ?? '';
     _selectedDate = event.fecha;
     _selectedCategory = event.categoria;
     _imageUrlController.text = event.imagen ?? '';
@@ -92,9 +94,9 @@ class _EditEventScreenState extends State<EditEventScreen> {
     final timeParts = _timeController.text.split(':');
     final initialTime = timeParts.length == 2
         ? TimeOfDay(
-      hour: int.tryParse(timeParts[0]) ?? TimeOfDay.now().hour,
-      minute: int.tryParse(timeParts[1]) ?? TimeOfDay.now().minute,
-    )
+            hour: int.tryParse(timeParts[0]) ?? TimeOfDay.now().hour,
+            minute: int.tryParse(timeParts[1]) ?? TimeOfDay.now().minute,
+          )
         : TimeOfDay.now();
 
     final picked = await showTimePicker(
@@ -105,7 +107,29 @@ class _EditEventScreenState extends State<EditEventScreen> {
     if (picked != null) {
       setState(() {
         _timeController.text =
-        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+            '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+      });
+    }
+  }
+
+  Future<void> _selectEndTime(BuildContext context) async {
+    final timeParts = _endTimeController.text.split(':');
+    final initialTime = timeParts.length == 2
+        ? TimeOfDay(
+            hour: int.tryParse(timeParts[0]) ?? TimeOfDay.now().hour,
+            minute: int.tryParse(timeParts[1]) ?? TimeOfDay.now().minute,
+          )
+        : TimeOfDay.now();
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+    );
+
+    if (picked != null) {
+      setState(() {
+        _endTimeController.text =
+            '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
       });
     }
   }
@@ -114,9 +138,9 @@ class _EditEventScreenState extends State<EditEventScreen> {
     try {
       final auth = context.read<AuthProvider>().currentUser;
       if (auth == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Debes iniciar sesión')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Debes iniciar sesión')));
         return;
       }
 
@@ -189,18 +213,12 @@ class _EditEventScreenState extends State<EditEventScreen> {
     final auth = context.watch<AuthProvider>().currentUser;
 
     if (auth == null) {
-      return const Scaffold(
-        body: Center(
-          child: Text('Debes iniciar sesión'),
-        ),
-      );
+      return const Scaffold(body: Center(child: Text('Debes iniciar sesión')));
     }
 
     final event = eventProvider.selectedEvent;
     if (event == null || event.id != widget.eventId) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     // Imagen de preview (si se eligió imagen local, se muestra esa; si no, la URL)
@@ -212,10 +230,7 @@ class _EditEventScreenState extends State<EditEventScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Editar Evento'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Editar Evento'), centerTitle: true),
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
@@ -226,10 +241,7 @@ class _EditEventScreenState extends State<EditEventScreen> {
               children: [
                 const Text(
                   'Actualizar información',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 20),
 
@@ -246,20 +258,18 @@ class _EditEventScreenState extends State<EditEventScreen> {
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: previewImage != null
-                            ? Image(
-                          image: previewImage,
-                          fit: BoxFit.cover,
-                        )
+                            ? Image(image: previewImage, fit: BoxFit.cover)
                             : Icon(
-                          Icons.image_outlined,
-                          size: 48,
-                          color: Colors.blue.shade300,
-                        ),
+                                Icons.image_outlined,
+                                size: 48,
+                                color: Colors.blue.shade300,
+                              ),
                       ),
                       const SizedBox(height: 8),
                       TextButton.icon(
-                        onPressed:
-                        _isUploadingImage ? null : _pickAndUploadImage,
+                        onPressed: _isUploadingImage
+                            ? null
+                            : _pickAndUploadImage,
                         icon: const Icon(Icons.photo_library_outlined),
                         label: const Text('Cambiar imagen desde galería'),
                       ),
@@ -284,7 +294,8 @@ class _EditEventScreenState extends State<EditEventScreen> {
                   keyboardType: TextInputType.url,
                   onChanged: (_) {
                     setState(() {
-                      _pickedImage = null; // si el user escribe URL, ignoramos la local
+                      _pickedImage =
+                          null; // si el user escribe URL, ignoramos la local
                     });
                   },
                 ),
@@ -360,8 +371,10 @@ class _EditEventScreenState extends State<EditEventScreen> {
                     ),
                     child: Text(
                       _selectedDate != null
-                          ? DateFormat('EEEE, d MMMM yyyy', 'es_ES')
-                          .format(_selectedDate!)
+                          ? DateFormat(
+                              'EEEE, d MMMM yyyy',
+                              'es_ES',
+                            ).format(_selectedDate!)
                           : 'Selecciona una fecha',
                     ),
                   ),
@@ -369,17 +382,35 @@ class _EditEventScreenState extends State<EditEventScreen> {
                 const SizedBox(height: 16),
 
                 // Hora
+                // Hora de inicio
                 GestureDetector(
                   onTap: () => _selectTime(context),
                   child: InputDecorator(
                     decoration: const InputDecoration(
-                      labelText: 'Hora',
+                      labelText: 'Hora de inicio',
                       prefixIcon: Icon(Icons.access_time_outlined),
                     ),
                     child: Text(
                       _timeController.text.isNotEmpty
                           ? _timeController.text
-                          : 'Selecciona una hora',
+                          : 'Selecciona una hora de inicio',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Hora de fin
+                GestureDetector(
+                  onTap: () => _selectEndTime(context),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Hora de fin',
+                      prefixIcon: Icon(Icons.access_time),
+                    ),
+                    child: Text(
+                      _endTimeController.text.isNotEmpty
+                          ? _endTimeController.text
+                          : 'Selecciona una hora de fin',
                     ),
                   ),
                 ),
@@ -416,63 +447,62 @@ class _EditEventScreenState extends State<EditEventScreen> {
                     onPressed: eventProvider.isLoading
                         ? null
                         : () async {
-                      if (!_formKey.currentState!.validate()) return;
+                            if (!_formKey.currentState!.validate()) return;
 
-                      if (_selectedDate == null) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content:
-                            Text('Selecciona una fecha válida'),
-                          ),
-                        );
-                        return;
-                      }
+                            if (_selectedDate == null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Selecciona una fecha válida'),
+                                ),
+                              );
+                              return;
+                            }
 
-                      final success = await eventProvider.updateEvent(
-                        eventId: event.id,
-                        titulo: _titleController.text.trim(),
-                        descripcion:
-                        _descriptionController.text.trim(),
-                        fecha: _selectedDate!,
-                        hora: _timeController.text,
-                        ubicacion: _locationController.text.trim(),
-                        capacidad: int.parse(
-                          _capacityController.text.trim(),
-                        ),
-                        imagen: _imageUrlController.text.trim().isEmpty
-                            ? null
-                            : _imageUrlController.text.trim(),
-                      );
+                            final success = await eventProvider.updateEvent(
+                              eventId: event.id,
+                              titulo: _titleController.text.trim(),
+                              descripcion: _descriptionController.text.trim(),
+                              fecha: _selectedDate!,
+                              hora: _timeController.text,
+                              horaFin: _endTimeController.text.isEmpty
+                                  ? null
+                                  : _endTimeController.text,
+                              ubicacion: _locationController.text.trim(),
+                              capacidad: int.parse(
+                                _capacityController.text.trim(),
+                              ),
+                              imagen: _imageUrlController.text.trim().isEmpty
+                                  ? null
+                                  : _imageUrlController.text.trim(),
+                            );
 
-                      if (!mounted) return;
+                            if (!mounted) return;
 
-                      if (success) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Evento actualizado'),
-                            backgroundColor: Colors.green,
-                          ),
-                        );
-                        context.pop();
-                      }
-                    },
+                            if (success) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Evento actualizado'),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
+                              context.pop();
+                            }
+                          },
                     child: eventProvider.isLoading
                         ? const SizedBox(
-                      height: 24,
-                      width: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          Colors.white,
-                        ),
-                      ),
-                    )
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          )
                         : const Text(
-                      'Guardar cambios',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                            'Guardar cambios',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                   ),
                 ),
               ],
@@ -490,6 +520,7 @@ class _EditEventScreenState extends State<EditEventScreen> {
     _locationController.dispose();
     _capacityController.dispose();
     _timeController.dispose();
+    _endTimeController.dispose();
     _imageUrlController.dispose();
     super.dispose();
   }

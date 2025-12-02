@@ -2,7 +2,7 @@
   "project_info": {
     "project_number": "398014946096",
     "project_id": "campusevents-37dc5",
-    "storage_bucket": "campusevents-37dc5.firebasestorage.app"
+    "storage_bucket": "campusevents-storage"
   },
   "client": [
     {

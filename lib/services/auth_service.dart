@@ -6,93 +6,79 @@ class AuthService {
   final fb.FirebaseAuth _auth = fb.FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  // Registro
+  // ======================
+  // LOGIN
+  // ======================
+  Future<AppUser> login(String email, String password) async {
+    // 🔹 Si hay error de Auth (correo no existe, contraseña mala, etc.),
+    //    Firebase lanza FirebaseAuthException y sube tal cual.
+    final fb.UserCredential result =
+    await _auth.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+
+    // 🔹 Después de autenticarse, buscamos el doc en Firestore
+    final doc = await _firestore
+        .collection('users')
+        .doc(result.user!.uid)
+        .get();
+
+    if (!doc.exists) {
+      // Aquí puedes decidir qué hacer.
+      // De momento lanzo una Exception, pero CON MENSAJE CLARO.
+      throw Exception(
+        'Usuario autenticado pero sin perfil en Firestore. Contacta al administrador.',
+      );
+    }
+
+    return AppUser.fromJson(doc.data() as Map<String, dynamic>);
+  }
+
+  // ===== Registro =====
+  // OJO: ya no lo usa tu AuthProvider (él hace el registro directo),
+  // pero lo dejo limpio por si lo reutilizas.
   Future<AppUser> register({
     required String email,
     required String password,
     required String nombre,
     required String rol,
   }) async {
-    try {
-      // Crear usuario en Firebase Auth
-      fb.UserCredential result =
-      await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
+    // Dejamos que FirebaseAuth lance FirebaseAuthException si hay error
+    final fb.UserCredential result =
+    await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
 
-      final appUser = AppUser(
-        uid: result.user!.uid,
-        email: email,
-        nombre: nombre,
-        rol: rol,
-        createdAt: DateTime.now(),
-      );
+    final appUser = AppUser(
+      uid: result.user!.uid,
+      email: email,
+      nombre: nombre,
+      rol: rol,
+      createdAt: DateTime.now(),
+    );
 
-      // Guardar en Firestore
-      await _firestore
-          .collection('users')
-          .doc(result.user!.uid)
-          .set(appUser.toJson());
+    await _firestore
+        .collection('users')
+        .doc(result.user!.uid)
+        .set(appUser.toJson());
 
-      return appUser;
-    } on fb.FirebaseAuthException catch (e) {
-      if (e.code == 'weak-password') {
-        throw Exception('Contraseña muy débil');
-      } else if (e.code == 'email-already-in-use') {
-        throw Exception('Email ya registrado');
-      }
-      throw Exception('Error en registro: ${e.message}');
-    }
+    return appUser;
   }
 
-  // Login
-  Future<AppUser> login(String email, String password) async {
-    try {
-      fb.UserCredential result =
-      await _auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      // Obtener datos del usuario de Firestore
-      final doc = await _firestore
-          .collection('users')
-          .doc(result.user!.uid)
-          .get();
-
-      if (doc.exists) {
-        return AppUser.fromJson(
-          doc.data() as Map<String, dynamic>,
-        );
-      }
-
-      throw Exception('Usuario no encontrado en Firestore');
-    } on fb.FirebaseAuthException catch (e) {
-      if (e.code == 'user-not-found') {
-        throw Exception('Usuario no encontrado');
-      } else if (e.code == 'wrong-password') {
-        throw Exception('Contraseña incorrecta');
-      }
-      throw Exception('Error en login: ${e.message}');
-    }
-  }
-
-  // Logout
+  // ===== Logout =====
   Future<void> logout() async {
     await _auth.signOut();
   }
 
-  // Recuperar contraseña
+  // ===== Recuperar contraseña =====
   Future<void> resetPassword(String email) async {
-    try {
-      await _auth.sendPasswordResetEmail(email: email);
-    } catch (e) {
-      throw Exception('Error al enviar email de recuperación: $e');
-    }
+    // Dejamos que FirebaseAuth mande FirebaseAuthException si algo falla
+    await _auth.sendPasswordResetEmail(email: email);
   }
 
-  // Obtener usuario actual (AppUser)
+  // ===== Obtener usuario actual (AppUser) =====
   Future<AppUser?> getCurrentUser() async {
     final fb.User? currentFirebaseUser = _auth.currentUser;
 
@@ -103,40 +89,34 @@ class AuthService {
           .get();
 
       if (doc.exists) {
-        return AppUser.fromJson(
-          doc.data() as Map<String, dynamic>,
-        );
+        return AppUser.fromJson(doc.data() as Map<String, dynamic>);
       }
     }
     return null;
   }
 
-  // Verificar si está autenticado
+  // ===== Verificar si está autenticado =====
   bool isAuthenticated() {
     return _auth.currentUser != null;
   }
 
-  // Obtener UID actual
+  // ===== Obtener UID actual =====
   String? getCurrentUID() {
     return _auth.currentUser?.uid;
   }
 
-  // Actualizar perfil de usuario
+  // ===== Actualizar perfil de usuario =====
   Future<void> updateProfile({
     required String uid,
     required String nombre,
     String? foto,
     List<String>? intereses,
   }) async {
-    try {
-      await _firestore.collection('users').doc(uid).update({
-        'nombre': nombre,
-        if (foto != null) 'foto': foto,
-        if (intereses != null) 'intereses': intereses,
-        'updatedAt': DateTime.now(),
-      });
-    } catch (e) {
-      throw Exception('Error al actualizar perfil: $e');
-    }
+    await _firestore.collection('users').doc(uid).update({
+      'nombre': nombre,
+      if (foto != null) 'foto': foto,
+      if (intereses != null) 'intereses': intereses,
+      'updatedAt': DateTime.now(),
+    });
   }
 }

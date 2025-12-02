@@ -5,11 +5,13 @@ import 'package:intl/intl.dart';
 class EventCard extends StatelessWidget {
   final Event event;
   final VoidCallback onTap;
+  final bool isRegistered;
 
   const EventCard({
     Key? key,
     required this.event,
     required this.onTap,
+    this.isRegistered = false, // por defecto no registrado
   }) : super(key: key);
 
   // Helper para validar que la URL de imagen sea realmente usable
@@ -24,7 +26,13 @@ class EventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateFormat = DateFormat('dd MMM', 'es_ES');
-    final timeFormat = DateFormat('HH:mm'); // por si luego lo usas
+    final bool isFull = event.asistentes >= event.capacidad;
+
+    // 👉 Texto de hora: si hay horaFin, mostramos rango, si no solo la hora
+    final String timeText = (event.horaFin != null &&
+        event.horaFin!.trim().isNotEmpty)
+        ? '${event.hora} - ${event.horaFin}'
+        : event.hora;
 
     return GestureDetector(
       onTap: onTap,
@@ -91,7 +99,85 @@ class EventCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
+
+                  // Chips de estado (Registrado / Evento lleno)
+                  if (isRegistered || isFull) ...[
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        if (isRegistered)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.green.shade50,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: Colors.green.shade300,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_circle,
+                                  size: 14,
+                                  color: Colors.green.shade700,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Registrado',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.green.shade800,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (isFull)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: Colors.red.shade300,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.error_outline,
+                                  size: 14,
+                                  color: Colors.red.shade700,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Evento lleno',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.red.shade800,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+
                   // Event Title
                   Text(
                     event.titulo,
@@ -103,6 +189,7 @@ class EventCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 8),
+
                   // Date and Time
                   Row(
                     children: [
@@ -127,7 +214,7 @@ class EventCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        event.hora,
+                        timeText, // 👈 aquí usamos el texto con rango
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.grey.shade600,
@@ -136,6 +223,7 @@ class EventCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
+
                   // Location
                   Row(
                     children: [
@@ -159,7 +247,8 @@ class EventCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  // Attendees and Button
+
+                  // Attendees and arrow
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

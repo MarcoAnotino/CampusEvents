@@ -141,72 +141,126 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
             );
           }
 
-          return SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                children: [
-                  ...eventProvider.userEvents.map(
-                        (event) => Padding(
-                      padding: const EdgeInsets.only(bottom: 16.0),
-                      child: Stack(
-                        children: [
-                          EventCard(
-                            event: event,
-                            onTap: () {
-                              context.push('/event-detail/${event.id}');
-                            },
-                          ),
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: PopupMenuButton(
-                              itemBuilder: (context) => [
-                                PopupMenuItem(
-                                  child: const Text('Editar'),
-                                  onTap: () {
-                                    // usamos microtask para que cierre el popup antes de navegar
-                                    Future.microtask(() {
-                                      context.push('/edit-event/${event.id}');
-                                    });
-                                  },
-                                ),
-                                PopupMenuItem(
-                                  child: const Text('Ver Asistentes'),
-                                  onTap: () {
-                                    Future.microtask(() {
-                                      context.push('/event-attendees/${event.id}');
-                                    });
-                                  },
-                                ),
-                                PopupMenuItem(
-                                  child: const Text('Cancelar Evento'),
-                                  onTap: () {
-                                    Future.microtask(() {
-                                      _showCancelDialog(context, event.id);
-                                    });
-                                  },
-                                ),
-                              ],
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(8.0),
-                                  child: Icon(Icons.more_vert),
-                                ),
-                              ),
+          return RefreshIndicator(
+              onRefresh: () async {
+                final auth = context.read<AuthProvider>().currentUser;
+                if (auth != null) {
+                  await eventProvider.fetchUserEvents(auth.uid);
+                }
+              },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  children: [
+                    ...eventProvider.userEvents.map(
+                          (event) => Padding(
+                        padding: const EdgeInsets.only(bottom: 16.0),
+                        child:
+                        Stack(
+                          children: [
+                            EventCard(
+                              event: event,
+                              onTap: () {
+                                context.push('/event-detail/${event.id}');
+                              },
                             ),
 
-                          ),
-                        ],
+                            // 🔹 Badge de moderación
+                            if (!event.aprobado &&
+                                (event.estadoModeracion == 'pendiente' ||
+                                    event.estadoModeracion == null))
+                              Positioned(
+                                top: 8,
+                                left: 8,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.orange.shade100,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    'Pendiente de aprobación',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.orange.shade800,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (event.estadoModeracion == 'rechazado')
+                              Positioned(
+                                top: 8,
+                                left: 8,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red.shade100,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    'Rechazado',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.red.shade800,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: PopupMenuButton(
+                                itemBuilder: (context) => [
+                                  PopupMenuItem(
+                                    child: const Text('Editar'),
+                                    onTap: () {
+                                      // usamos microtask para que cierre el popup antes de navegar
+                                      Future.microtask(() {
+                                        context.push('/edit-event/${event.id}');
+                                      });
+                                    },
+                                  ),
+                                  PopupMenuItem(
+                                    child: const Text('Ver Asistentes'),
+                                    onTap: () {
+                                      Future.microtask(() {
+                                        context.push('/event-attendees/${event.id}');
+                                      });
+                                    },
+                                  ),
+                                  PopupMenuItem(
+                                    child: const Text('Cancelar Evento'),
+                                    onTap: () {
+                                      Future.microtask(() {
+                                        _showCancelDialog(context, event.id);
+                                      });
+                                    },
+                                  ),
+                                ],
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(8.0),
+                                    child: Icon(Icons.more_vert),
+                                  ),
+                                ),
+                              ),
+
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
+                    const SizedBox(height: 16),
+                  ],
+                ),
               ),
             ),
           );

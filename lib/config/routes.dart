@@ -15,10 +15,11 @@ import '../screens/events/edit_event_screen.dart';
 import '../screens/events/my_registrations_screen.dart';
 
 
-
 import '../screens/profile/select_school_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/profile/edit_profile_screen.dart';
+
+import '../screens/admin/admin_pending_events_screen.dart';
 
 
 
@@ -105,5 +106,11 @@ final appRoutes = GoRouter(
       path: '/select-school',
       builder: (context, state) => const SelectSchoolScreen(),
     ),
+
+    GoRoute(
+      path: '/admin-pending-events',
+      builder: (context, state) => const AdminPendingEventsScreen(),
+    ),
+
   ],
 );
