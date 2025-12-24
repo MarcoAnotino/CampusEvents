@@ -284,21 +284,8 @@ class _EditEventScreenState extends State<EditEventScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Campo URL (opcional, por si pegas una URL manual)
-                TextFormField(
-                  controller: _imageUrlController,
-                  decoration: const InputDecoration(
-                    labelText: 'URL de imagen (opcional)',
-                    prefixIcon: Icon(Icons.link_outlined),
-                  ),
-                  keyboardType: TextInputType.url,
-                  onChanged: (_) {
-                    setState(() {
-                      _pickedImage =
-                          null; // si el user escribe URL, ignoramos la local
-                    });
-                  },
-                ),
+                // Ocultamos el campo de URL manual para que solo usen la galería
+                const SizedBox.shrink(),
                 const SizedBox(height: 24),
 
                 // Título

@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../services/error_manager.dart';
+import '../../widgets/error_banner.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({Key? key}) : super(key: key);
@@ -13,9 +15,19 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _emailController = TextEditingController();
+  bool _isEmailEmpty = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ErrorManager>().clearError(screenId: 'forgot_password');
+    });
+  }
 
   @override
   void dispose() {
+    context.read<ErrorManager>().clearError(screenId: 'forgot_password');
     _emailController.dispose();
     super.dispose();
   }
@@ -56,9 +68,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               // Campo de email
               TextField(
                 controller: _emailController,
-                onChanged: (_) {
-                  authProvider.clearError();
-                },
                 decoration: InputDecoration(
                   labelText: 'Email',
                   hintText: 'tu@correo.com',
@@ -74,47 +83,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
                 ),
                 keyboardType: TextInputType.emailAddress,
+                onChanged: (_) {
+                  setState(() {
+                    _isEmailEmpty = _emailController.text.trim().isEmpty;
+                  });
+                  context.read<ErrorManager>().clearError(screenId: 'forgot_password');
+                },
               ),
               const SizedBox(height: 16),
 
-              // Mensaje de error (si lo hay)
-              if (authProvider.errorMessage != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade100,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.error_outline,
-                        color: Colors.red.shade700,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          authProvider.errorMessage!,
-                          style: TextStyle(
-                            color: Colors.red.shade700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              const SizedBox(height: 8),
+              // Error banner
+              const ErrorBanner(screenId: 'forgot_password'),
 
               // Botón enviar correo
               SizedBox(
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: authProvider.isLoading ||
-                      _emailController.text.trim().isEmpty
+                  onPressed: authProvider.isLoading || _isEmailEmpty
                       ? null
                       : () async {
                     final email = _emailController.text.trim();
@@ -134,7 +120,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       );
 
                       // Volver al login
-                      context.go('/');
+                      context.go('/login');
                     }
                   },
                   style: ElevatedButton.styleFrom(
@@ -171,7 +157,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               Center(
                 child: TextButton(
                   onPressed: () {
-                    context.go('/');
+                    context.go('/login');
                   },
                   child: const Text('Volver a iniciar sesión'),
                 ),

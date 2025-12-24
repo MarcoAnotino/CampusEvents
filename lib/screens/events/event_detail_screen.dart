@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/event_provider.dart';
 import '../../providers/registration_provider.dart';
+import '../../services/error_manager.dart';
+import '../../widgets/error_banner.dart';
 import '../../models/event_model.dart';
 
 class EventDetailScreen extends StatefulWidget {
@@ -33,9 +35,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<RegistrationProvider>().clearError();
+      context.read<ErrorManager>().clearError(screenId: 'event_details');
       _loadEventAndCheckRegistration();
     });
+  }
+
+  @override
+  void dispose() {
+    context.read<ErrorManager>().clearError(screenId: 'event_details');
+    super.dispose();
   }
 
   Future<void> _loadEventAndCheckRegistration() async {
@@ -711,34 +719,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                             builder: (context, registrationProvider, _) {
                               return Column(
                                 children: [
-                                  if (registrationProvider.errorMessage != null)
-                                    Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: Colors.red.shade100,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.error_outline,
-                                            color: Colors.red.shade700,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Text(
-                                              registrationProvider
-                                                  .errorMessage!,
-                                              style: TextStyle(
-                                                color: Colors.red.shade700,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  if (registrationProvider.errorMessage != null)
-                                    const SizedBox(height: 16),
+                                  // Error banner
+                                  const ErrorBanner(screenId: 'event_details'),
+                                  
                                   SizedBox(
                                     width: double.infinity,
                                     height: 56,

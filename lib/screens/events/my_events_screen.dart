@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/event_provider.dart';
+import '../../services/error_manager.dart';
+import '../../widgets/error_banner.dart';
 import '../../widgets/event_card.dart';
 
 class MyEventsScreen extends StatefulWidget {
@@ -18,6 +20,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ErrorManager>().clearError(screenId: 'user_events');
       final authProvider = context.read<AuthProvider>();
       if (authProvider.currentUser != null) {
         context
@@ -25,6 +28,12 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
             .fetchUserEvents(authProvider.currentUser!.uid);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    context.read<ErrorManager>().clearError(screenId: 'user_events');
+    super.dispose();
   }
 
   @override
@@ -59,54 +68,32 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
             );
           }
 
-          if (eventProvider.errorMessage != null) {
-            return Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.error_outline,
-                    size: 64,
-                    color: Colors.red.shade400,
+          // Display error using ErrorBanner
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const ErrorBanner(screenId: 'user_events'),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    final auth = context.read<AuthProvider>().currentUser;
+                    if (auth != null) {
+                      eventProvider.fetchUserEvents(auth.uid);
+                    }
+                  },
+                  icon: const Icon(Icons.refresh, color: Colors.white),
+                  label: const Text('Reintentar',
+                    style: TextStyle(color: Colors.white),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Ocurrió un error al cargar tus eventos.',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey.shade800,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    textAlign: TextAlign.center,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue.shade700,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    eventProvider.errorMessage!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade600,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      final auth = context.read<AuthProvider>().currentUser;
-                      if (auth != null) {
-                        eventProvider.fetchUserEvents(auth.uid);
-                      }
-                    },
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Reintentar'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue.shade700,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
+                ),
+              ],
+            ),
+          );
 
           if (eventProvider.userEvents.isEmpty) {
             return Center(

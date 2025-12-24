@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/event_provider.dart';
+import '../../services/error_manager.dart';
+import '../../widgets/error_banner.dart';
 
 class CreateEventScreen extends StatefulWidget {
   const CreateEventScreen({Key? key}) : super(key: key);
@@ -229,23 +231,8 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                // Imagen (URL opcional)
-                TextFormField(
-                  controller: _imageUrlController,
-                  decoration: InputDecoration(
-                    labelText: 'URL de imagen (opcional)',
-                    hintText: 'https://...',
-                    prefixIcon: const Icon(Icons.image_outlined),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                  ),
-                  keyboardType: TextInputType.url,
-                ),
+                // Ocultamos el campo de URL manual
+                const SizedBox.shrink(),
                 const SizedBox(height: 8),
 
                 // Botón para subir desde galería
@@ -257,8 +244,15 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                           : () async {
                               await _pickAndUploadImage();
                             },
-                      icon: const Icon(Icons.photo_library),
-                      label: const Text('Subir desde galería'),
+                      icon: const Icon(
+                          Icons.photo_library,
+                          color: Colors.white
+                      ),
+                      label: const Text('Subir desde galería',
+                        style: TextStyle(
+                          color: Colors.white
+                        ),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.blue.shade700,
                       ),
@@ -524,34 +518,9 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                   builder: (context, eventProvider, authProvider, _) {
                     return Column(
                       children: [
-                        // Error message
-                        if (eventProvider.errorMessage != null)
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.red.shade100,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.error_outline,
-                                  color: Colors.red.shade700,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    eventProvider.errorMessage!,
-                                    style: TextStyle(
-                                      color: Colors.red.shade700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (eventProvider.errorMessage != null)
-                          const SizedBox(height: 16),
+                        // Error banner
+                        const ErrorBanner(screenId: 'create_event'),
+                        
                         // Create Button
                         SizedBox(
                           width: double.infinity,
@@ -717,7 +686,16 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ErrorManager>().clearError(screenId: 'create_event');
+    });
+  }
+
+  @override
   void dispose() {
+    context.read<ErrorManager>().clearError(screenId: 'create_event');
     _titleController.dispose();
     _descriptionController.dispose();
     _locationController.dispose();

@@ -95,3 +95,5 @@ app.*.map.json
 *.key
 *.env
 .env.*
+
+*email_config.dart

@@ -8,6 +8,7 @@ import 'providers/auth_provider.dart';
 import 'providers/event_provider.dart';
 import 'providers/registration_provider.dart';
 import 'services/notification_service.dart';
+import 'services/error_manager.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,9 +33,23 @@ class CampusEventsApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => EventProvider()),
-        ChangeNotifierProvider(create: (_) => RegistrationProvider()),
+        // ErrorManager debe ser el primero para que esté disponible para otros providers
+        ChangeNotifierProvider(create: (_) => ErrorManager()),
+        ChangeNotifierProxyProvider<ErrorManager, AuthProvider>(
+          create: (context) => AuthProvider(context.read<ErrorManager>()),
+          update: (context, errorManager, previous) => 
+              previous ?? AuthProvider(errorManager),
+        ),
+        ChangeNotifierProxyProvider<ErrorManager, EventProvider>(
+          create: (context) => EventProvider(context.read<ErrorManager>()),
+          update: (context, errorManager, previous) => 
+              previous ?? EventProvider(errorManager),
+        ),
+        ChangeNotifierProxyProvider<ErrorManager, RegistrationProvider>(
+          create: (context) => RegistrationProvider(context.read<ErrorManager>()),
+          update: (context, errorManager, previous) => 
+              previous ?? RegistrationProvider(errorManager),
+        ),
       ],
       child: MaterialApp.router(
         title: 'CampusEvents',

@@ -17,12 +17,25 @@ String roleLabel(AppUser user) {
   }
 }
 
-Color roleColor(AppUser user) {
+Color roleBorderColor(AppUser user) {
   switch (user.rol) {
     case 'admin':
-      return Colors.red.shade700;
+      return Color(0xFF000080);
     case 'organizador':
-      return Colors.orange.shade700;
+      return Color(0xFFFFA500);
+    case 'estudiante':
+      return Colors.blue.shade50;
+    default:
+      return Colors.grey.shade700;
+  }
+}
+
+Color roleTextColor(AppUser user) {
+  switch (user.rol) {
+    case 'admin':
+      return Colors.white;
+    case 'organizador':
+      return Colors.black;
     case 'estudiante':
       return Colors.blue.shade700;
     default:
@@ -128,14 +141,14 @@ class ProfileScreen extends StatelessWidget {
                 padding:
                 const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
+                  color: roleBorderColor(user),
                   borderRadius: BorderRadius.circular(20),
                 ),
                   child: Text(
                     roleLabel(user),
                     style: TextStyle(
                       fontSize: 12,
-                      color: roleColor(user),
+                      color: roleTextColor(user),
                       fontWeight: FontWeight.w600,
                     ),
                   )
@@ -327,7 +340,7 @@ class ProfileScreen extends StatelessWidget {
           subtitle: const Text('Salir de CampusEvents en este dispositivo'),
           onTap: () {
             context.read<AuthProvider>().logout();
-            context.go('/'); // te lleva a la pantalla de inicio/login
+            context.go('/login'); // Redirigir a pantalla de login
           },
         ),
       ],

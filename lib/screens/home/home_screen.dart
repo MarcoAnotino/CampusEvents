@@ -146,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.logout),
             onPressed: () {
               context.read<AuthProvider>().logout();
-              context.go('/');
+              context.go('/login');
             },
           ),
         ],
@@ -409,7 +409,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 context.push('/create-event');
               },
               backgroundColor: Colors.blue.shade700,
-              child: const Icon(Icons.add),
+              child: const Icon(
+                Icons.add,
+                color: Colors.white,
+              ),
             );
           }
           return const SizedBox.shrink();

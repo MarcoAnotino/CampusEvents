@@ -8,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../services/error_manager.dart';
+import '../../widgets/error_banner.dart';
 import '../../models/user_model.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -28,6 +30,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // NUEVO: para manejar imagen local + loading
   XFile? _pickedImage;
   bool _isUploadingImage = false;
+
+@override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ErrorManager>().clearError(screenId: 'edit_profile');
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -227,24 +237,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ),
               const SizedBox(height: 16),
 
-              // URL Foto (opcional, por si la quieres pegar manual)
-              TextFormField(
-                controller: _fotoController,
-                decoration: InputDecoration(
-                  labelText: 'URL de foto (opcional)',
-                  hintText: 'https://...',
-                  prefixIcon: const Icon(Icons.link_outlined),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                keyboardType: TextInputType.url,
-                onChanged: (_) {
-                  setState(() {
-                    _pickedImage = null; // si el user escribe URL, ignoramos la local
-                  });
-                },
-              ),
+              // Ocultamos el campo de URL manual para que solo usen la galería
+              const SizedBox.shrink(),
               const SizedBox(height: 24),
 
               const Text(
@@ -277,33 +271,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ),
               const SizedBox(height: 24),
 
-              if (authProvider.errorMessage != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade100,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.error_outline,
-                        color: Colors.red.shade700,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          authProvider.errorMessage!,
-                          style: TextStyle(
-                            color: Colors.red.shade700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
+              // Error banner
+              const ErrorBanner(screenId: 'edit_profile'),
 
               SizedBox(
                 width: double.infinity,
@@ -314,7 +283,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       : () async {
                     if (!_formKey.currentState!.validate()) return;
 
-                    authProvider.clearError();
+                    context.read<ErrorManager>().clearError(screenId: 'edit_profile');
 
                     // Procesar intereses
                     final raw = _interesesController.text.trim();
@@ -383,6 +352,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   void dispose() {
+    context.read<ErrorManager>().clearError(screenId: 'edit_profile');
     _nombreController.dispose();
     _fotoController.dispose();
     _interesesController.dispose();

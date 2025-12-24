@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../services/event_service.dart';
 import '../services/registration_service.dart';
+import '../services/error_manager.dart';
 import '../models/event_model.dart';
+import '../models/app_error.dart';
 
 enum EventDateFilter {
   all,
@@ -20,6 +22,8 @@ enum EventStatusFilter {
 class EventProvider extends ChangeNotifier {
   final EventService _eventService = EventService();
   final RegistrationService _registrationService = RegistrationService();
+  final ErrorManager _errorManager;
+  
   List<Event> _pendingEvents = [];
   List<Event> get pendingEvents => _pendingEvents;
 
@@ -33,7 +37,9 @@ class EventProvider extends ChangeNotifier {
   List<Event> _userEvents = [];
   Event? _selectedEvent;
   bool _isLoading = false;
-  String? _errorMessage;
+
+  // Constructor con ErrorManager inyectado
+  EventProvider(this._errorManager);
 
   // Filtros de contexto (campus)
   String? _currentInstitution; // UNAM, IPN, UAM, etc.
@@ -48,7 +54,6 @@ class EventProvider extends ChangeNotifier {
   List<Event> get userEvents => _userEvents;
   Event? get selectedEvent => _selectedEvent;
   bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
 
   String? get currentInstitution => _currentInstitution;
   String? get currentSchool => _currentSchool;
@@ -65,6 +70,16 @@ class EventProvider extends ChangeNotifier {
     _currentInstitution = institution;
     _currentSchool = school;
     notifyListeners();
+  }
+
+  // ========= Helpers internos =========
+  void _setLoading(bool value) {
+    _isLoading = value;
+    notifyListeners();
+  }
+
+  void _showError(AppError error, {required String screenId}) {
+    _errorManager.showError(error, screenId: screenId);
   }
 
   // =========================
@@ -156,14 +171,12 @@ class EventProvider extends ChangeNotifier {
     String? institucion,
     String? escuela,
   }) async {
-    _isLoading = true;
-    _errorMessage = null;
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'home');
 
     // Guardamos el contexto de campus si nos lo pasan
     _currentInstitution = institucion ?? _currentInstitution;
     _currentSchool = escuela ?? _currentSchool;
-
-    notifyListeners();
 
     try {
       _baseEvents = await _eventService.getAllEvents(
@@ -172,12 +185,15 @@ class EventProvider extends ChangeNotifier {
       );
 
       _applyFilters();
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          fetchAllEvents(institucion: institucion, escuela: escuela);
+        }),
+        screenId: 'home',
+      );
+      _setLoading(false);
     }
   }
 
@@ -185,18 +201,20 @@ class EventProvider extends ChangeNotifier {
   // Obtener eventos del usuario (organizador)
   // =========================
   Future<void> fetchUserEvents(String userId) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'user_events');
 
     try {
       _userEvents = await _eventService.getUserEvents(userId);
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          fetchUserEvents(userId);
+        }),
+        screenId: 'user_events',
+      );
+      _setLoading(false);
     }
   }
 
@@ -204,18 +222,20 @@ class EventProvider extends ChangeNotifier {
   // Obtener evento por ID
   // =========================
   Future<void> fetchEventById(String eventId) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'event_details');
 
     try {
       _selectedEvent = await _eventService.getEventById(eventId);
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          fetchEventById(eventId);
+        }),
+        screenId: 'event_details',
+      );
+      _setLoading(false);
     }
   }
 
@@ -236,9 +256,8 @@ class EventProvider extends ChangeNotifier {
     String? institucion,
     String? escuela,
   }) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'create_event');
 
     try {
       await _eventService.createEvent(
@@ -262,13 +281,29 @@ class EventProvider extends ChangeNotifier {
       // Y refrescar el feed general también
       await fetchAllEvents();
 
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          createEvent(
+            titulo: titulo,
+            descripcion: descripcion,
+            categoria: categoria,
+            fecha: fecha,
+            hora: hora,
+            horaFin: horaFin,
+            ubicacion: ubicacion,
+            capacidad: capacidad,
+            organizadorId: organizadorId,
+            imagen: imagen,
+            institucion: institucion,
+            escuela: escuela,
+          );
+        }),
+        screenId: 'create_event',
+      );
+      _setLoading(false);
       return false;
     }
   }
@@ -277,9 +312,8 @@ class EventProvider extends ChangeNotifier {
   // Filtrar por categoría (respetando campus actual)
   // =========================
   Future<void> filterByCategory(String category) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'home');
 
     try {
       if (category == 'Todos') {
@@ -295,12 +329,15 @@ class EventProvider extends ChangeNotifier {
       );
 
       _applyFilters();
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          filterByCategory(category);
+        }),
+        screenId: 'home',
+      );
+      _setLoading(false);
     }
   }
 
@@ -308,9 +345,8 @@ class EventProvider extends ChangeNotifier {
   // Cancelar evento (organizador)
   // =========================
   Future<void> cancelEvent(String eventId, {String? motivo}) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'event_details');
 
     try {
       await _eventService.cancelEvent(eventId, motivo: motivo);
@@ -323,12 +359,13 @@ class EventProvider extends ChangeNotifier {
       // Refrescar feed
       await fetchAllEvents();
 
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      _showError(
+        AppError.fromException(e),
+        screenId: 'event_details',
+      );
+      _setLoading(false);
       rethrow;
     }
   }
@@ -347,9 +384,8 @@ class EventProvider extends ChangeNotifier {
     required int capacidad,
     String? imagen,
   }) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'edit_event');
 
     try {
       await _eventService.updateEvent(
@@ -369,13 +405,26 @@ class EventProvider extends ChangeNotifier {
       // Refrescar feed para que se vea el cambio
       await fetchAllEvents();
 
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          updateEvent(
+            eventId: eventId,
+            titulo: titulo,
+            descripcion: descripcion,
+            fecha: fecha,
+            hora: hora,
+            horaFin: horaFin,
+            ubicacion: ubicacion,
+            capacidad: capacidad,
+            imagen: imagen,
+          );
+        }),
+        screenId: 'edit_event',
+      );
+      _setLoading(false);
       return false;
     }
   }
@@ -385,9 +434,8 @@ class EventProvider extends ChangeNotifier {
     String? escuela,
   }) async {
     try {
-      _isLoading = true;
-      _errorMessage = null;
-      notifyListeners();
+      _setLoading(true);
+      _errorManager.clearError(screenId: 'admin_events');
 
       final events = await _eventService.getPendingEvents(
         institucion: institucion ?? _currentInstitution,
@@ -396,10 +444,14 @@ class EventProvider extends ChangeNotifier {
 
       _pendingEvents = events;
     } catch (e) {
-      _errorMessage = e.toString();
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          fetchPendingEventsForAdmin(institucion: institucion, escuela: escuela);
+        }),
+        screenId: 'admin_events',
+      );
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
     }
   }
 
@@ -408,9 +460,8 @@ class EventProvider extends ChangeNotifier {
     required String adminId,
   }) async {
     try {
-      _isLoading = true;
-      _errorMessage = null;
-      notifyListeners();
+      _setLoading(true);
+      _errorManager.clearError(screenId: 'admin_events');
 
       await _eventService.approveEvent(
         eventId: eventId,
@@ -426,15 +477,15 @@ class EventProvider extends ChangeNotifier {
         _selectedEvent = updated;
       }
 
-      notifyListeners();
+      _setLoading(false);
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
-      notifyListeners();
+      _showError(
+        AppError.fromException(e),
+        screenId: 'admin_events',
+      );
+      _setLoading(false);
       return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
     }
   }
 
@@ -444,9 +495,8 @@ class EventProvider extends ChangeNotifier {
     String? motivo,
   }) async {
     try {
-      _isLoading = true;
-      _errorMessage = null;
-      notifyListeners();
+      _setLoading(true);
+      _errorManager.clearError(screenId: 'admin_events');
 
       await _eventService.rejectEvent(
         eventId: eventId,
@@ -461,25 +511,18 @@ class EventProvider extends ChangeNotifier {
         _selectedEvent = updated;
       }
 
-      notifyListeners();
+      _setLoading(false);
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
-      notifyListeners();
+      _showError(
+        AppError.fromException(e),
+        screenId: 'admin_events',
+      );
+      _setLoading(false);
       return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
     }
   }
 
 
 
-  // =========================
-  // Limpiar error
-  // =========================
-  void clearError() {
-    _errorMessage = null;
-    notifyListeners();
-  }
 }

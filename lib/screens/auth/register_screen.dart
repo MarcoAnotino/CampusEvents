@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/error_manager.dart';
+import '../../widgets/error_banner.dart';
 import '../../utils/institution_utils.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -17,7 +19,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AuthProvider>().clearError();
+      context.read<ErrorManager>().clearError(screenId: 'register');
     });
   }
 
@@ -161,7 +163,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _emailController,
                   onChanged: (value) {
                     _updateInstitution(value);
-                    context.read<AuthProvider>().clearError();
+                    context.read<ErrorManager>().clearError(screenId: 'register');
                   },
                   decoration: InputDecoration(
                     labelText: 'Email Institucional',
@@ -394,33 +396,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                     return Column(
                       children: [
-                        if (authProvider.errorMessage != null)
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.red.shade100,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.error_outline,
-                                  color: Colors.red.shade700,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    authProvider.errorMessage!,
-                                    style: TextStyle(
-                                      color: Colors.red.shade700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (authProvider.errorMessage != null)
-                          const SizedBox(height: 16),
+                        // Error banner
+                        const ErrorBanner(screenId: 'register'),
+                        
                         SizedBox(
                           width: double.infinity,
                           height: 56,
@@ -446,7 +424,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               );
 
                               if (success && mounted) {
-                                router.go('/select-school');
+                                router.go('/verify-email');
                               }
                             },
                             style: ElevatedButton.styleFrom(
@@ -514,6 +492,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
+    context.read<ErrorManager>().clearError(screenId: 'register');
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();

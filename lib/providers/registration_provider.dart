@@ -1,36 +1,52 @@
 import 'package:flutter/material.dart';
 import '../services/registration_service.dart';
 import '../services/event_service.dart';
+import '../services/error_manager.dart';
 import '../models/registration_model.dart';
 import '../models/user_model.dart';
+import '../models/app_error.dart';
 
 class RegistrationProvider extends ChangeNotifier {
   final RegistrationService _registrationService = RegistrationService();
   final EventService _eventService = EventService();
+  final ErrorManager _errorManager;
 
   List<Registration> _userRegistrations = [];
   bool _isLoading = false;
-  String? _errorMessage;
+
+  // Constructor con ErrorManager inyectado
+  RegistrationProvider(this._errorManager);
 
   List<Registration> get userRegistrations => _userRegistrations;
   bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
+
+  // ========= Helpers internos =========
+  void _setLoading(bool value) {
+    _isLoading = value;
+    notifyListeners();
+  }
+
+  void _showError(AppError error, {required String screenId}) {
+    _errorManager.showError(error, screenId: screenId);
+  }
 
   // Obtener registros del usuario
   Future<void> fetchUserRegistrations(String userId) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'user_registrations');
 
     try {
       _userRegistrations =
       await _registrationService.getUserRegistrations(userId);
-      _isLoading = false;
-      notifyListeners();
+      _setLoading(false);
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          fetchUserRegistrations(userId);
+        }),
+        screenId: 'user_registrations',
+      );
+      _setLoading(false);
     }
   }
 
@@ -49,9 +65,8 @@ class RegistrationProvider extends ChangeNotifier {
 
   // 🔹 Registrarse a evento con AppUser (para duplicar datos)
   Future<bool> registerToEvent(AppUser user, String eventId) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'event_details');
 
     try {
       await _registrationService.registerToEvent(
@@ -67,23 +82,24 @@ class RegistrationProvider extends ChangeNotifier {
       await _eventService.incrementAttendees(eventId);
       await fetchUserRegistrations(user.uid);
 
-      _isLoading = false;
-      _errorMessage = null;
-      notifyListeners();
+      _setLoading(false);
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          registerToEvent(user, eventId);
+        }),
+        screenId: 'event_details',
+      );
+      _setLoading(false);
       return false;
     }
   }
 
   // Cancelar registro
   Future<bool> cancelRegistration(String userId, String eventId) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'event_details');
 
     try {
       final registrationId =
@@ -95,21 +111,17 @@ class RegistrationProvider extends ChangeNotifier {
         await fetchUserRegistrations(userId);
       }
 
-      _isLoading = false;
-      _errorMessage = null;
-      notifyListeners();
+      _setLoading(false);
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          cancelRegistration(userId, eventId);
+        }),
+        screenId: 'event_details',
+      );
+      _setLoading(false);
       return false;
     }
-  }
-
-  // Limpiar error
-  void clearError() {
-    _errorMessage = null;
-    notifyListeners();
   }
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/error_manager.dart';
+import '../../widgets/error_banner.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({Key? key}) : super(key: key);
@@ -15,12 +17,14 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AuthProvider>().clearError();
+      context.read<ErrorManager>().clearError(screenId: 'login');
     });
   }
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _rememberMe = false;
 
   @override
   Widget build(BuildContext context) {
@@ -34,52 +38,46 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 const SizedBox(height: 40),
                 // Logo/Header
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Logo completo (icono + texto ya en la imagen)
-                    SizedBox(
-                      width: 180, // ajusta el tamaño que te guste
-                      child: Image.asset(
-                        'assets/logos/app/logo_CEv2.png',
-                        fit: BoxFit.contain,
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Logo completo (icono + texto ya en la imagen)
+                      SizedBox(
+                        width: 155, // ajusta el tamaño que te guste
+                        child: Image.asset(
+                          'assets/logos/app/logo_CEv4.png',
+                          fit: BoxFit.contain,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    // Subtítulo (si quieres mantenerlo)
-                    Text(
-                      'Gestión de Eventos Universitarios',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey.shade600,
+                      // const SizedBox(height: 2),
+                      // Subtítulo (si quieres mantenerlo)
+                      Text(
+                        'Gestión de Eventos Universitarios',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey.shade600,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 50),
+                const SizedBox(height: 50),
                 // Título
                 const Text(
                   'Iniciar Sesión',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Bienvenido de vuelta',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.grey.shade600,
-                  ),
+                  style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
                 ),
                 const SizedBox(height: 30),
                 // Email Field
                 TextField(
                   controller: _emailController,
-                  onChanged: (_) => context.read<AuthProvider>().clearError(),
+                  onChanged: (_) => context.read<ErrorManager>().clearError(screenId: 'login'),
                   decoration: InputDecoration(
                     labelText: 'Email',
                     hintText: 'tu@email.com',
@@ -89,9 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: Colors.grey.shade300,
-                      ),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
                     ),
                   ),
                   keyboardType: TextInputType.emailAddress,
@@ -101,7 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
-                  onChanged: (_) => context.read<AuthProvider>().clearError(),
+                  onChanged: (_) => context.read<ErrorManager>().clearError(screenId: 'login'),
                   decoration: InputDecoration(
                     labelText: 'Contraseña',
                     hintText: '••••••••',
@@ -123,57 +119,47 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: Colors.grey.shade300,
-                      ),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                // Recuperar contraseña
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () {
-                      context.push('/forgot-password');
-                    },
-                    child: const Text('¿Olvidaste tu contraseña?'),
-                  ),
+                const SizedBox(height: 8),
+                // Recordarme + Recuperar contraseña
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Checkbox Recordarme
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: _rememberMe,
+                          onChanged: (value) {
+                            setState(() {
+                              _rememberMe = value ?? false;
+                            });
+                          },
+                        ),
+                        const Text('Recordarme'),
+                      ],
+                    ),
+                    // Recuperar contraseña
+                    TextButton(
+                      onPressed: () {
+                        context.push('/forgot-password');
+                      },
+                      child: const Text('¿Olvidaste tu contraseña?'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 30),
+                const SizedBox(height: 20),
                 // Consumer para acceder a AuthProvider
                 Consumer<AuthProvider>(
                   builder: (context, authProvider, _) {
                     return Column(
                       children: [
-                        // Error message
-                        if (authProvider.errorMessage != null)
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.red.shade100,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.error_outline,
-                                  color: Colors.red.shade700,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    authProvider.errorMessage!,
-                                    style: TextStyle(
-                                      color: Colors.red.shade700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (authProvider.errorMessage != null)
-                          const SizedBox(height: 16),
+                        // Error banner
+                        const ErrorBanner(screenId: 'login'),
+                        
                         // Login Button
                         SizedBox(
                           width: double.infinity,
@@ -182,15 +168,16 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: authProvider.isLoading
                                 ? null
                                 : () async {
-                              final success = await authProvider.login(
-                                _emailController.text.trim(),
-                                _passwordController.text,
-                              );
+                                    final success = await authProvider.login(
+                                      _emailController.text.trim(),
+                                      _passwordController.text,
+                                      rememberMe: _rememberMe,
+                                    );
 
-                              if (success && mounted) {
-                                context.go('/home');
-                              }
-                            },
+                                    if (success && mounted) {
+                                      context.go('/home');
+                                    }
+                                  },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.blue.shade700,
                               shape: RoundedRectangleBorder(
@@ -199,23 +186,23 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             child: authProvider.isLoading
                                 ? const SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor:
-                                AlwaysStoppedAnimation<Color>(
-                                    Colors.white),
-                              ),
-                            )
+                                    height: 24,
+                                    width: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white,
+                                      ),
+                                    ),
+                                  )
                                 : const Text(
-                              'Iniciar Sesión',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
+                                    'Iniciar Sesión',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                           ),
                         ),
                       ],
@@ -226,25 +213,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 // Divider
                 Row(
                   children: [
-                    Expanded(
-                      child: Divider(
-                        color: Colors.grey.shade300,
-                      ),
-                    ),
+                    Expanded(child: Divider(color: Colors.grey.shade300)),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
                         'o',
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                        ),
+                        style: TextStyle(color: Colors.grey.shade600),
                       ),
                     ),
-                    Expanded(
-                      child: Divider(
-                        color: Colors.grey.shade300,
-                      ),
-                    ),
+                    Expanded(child: Divider(color: Colors.grey.shade300)),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -277,6 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    context.read<ErrorManager>().clearError(screenId: 'login');
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();

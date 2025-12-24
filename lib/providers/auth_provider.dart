@@ -6,12 +6,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
-import '../models/user_model.dart'; // AppUser
+import '../services/email_verification_service.dart';
+import '../services/storage_service.dart';
+import '../services/error_manager.dart';
+import '../models/user_model.dart';
+import '../models/app_error.dart';
 import '../utils/institution_utils.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
   final NotificationService _notificationService = NotificationService();
+  final EmailVerificationService _emailVerificationService = EmailVerificationService();
+  final StorageService _storageService = StorageService();
+  final ErrorManager _errorManager;
 
   // Instancias de Firebase
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
@@ -19,12 +26,13 @@ class AuthProvider extends ChangeNotifier {
 
   AppUser? _currentUser;
   bool _isLoading = false;
-  String? _errorMessage;
 
   AppUser? get currentUser => _currentUser;
   bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
   bool get isAuthenticated => _currentUser != null;
+
+  // Constructor con ErrorManager inyectado
+  AuthProvider(this._errorManager);
 
   // ========= Helpers internos =========
   void _setLoading(bool value) {
@@ -32,13 +40,8 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _setError(String? message) {
-    _errorMessage = message;
-    notifyListeners();
-  }
-
-  void clearError() {
-    _setError(null);
+  void _showError(AppError error, {required String screenId}) {
+    _errorManager.showError(error, screenId: screenId);
   }
 
   // =========================
@@ -49,15 +52,18 @@ class AuthProvider extends ChangeNotifier {
     required String password,
     required String nombre,
     required String rol,
-    String? institucion, // opcional; se recalcula igual
+    String? institucion,
   }) async {
     _setLoading(true);
-    clearError();
+    _errorManager.clearError(screenId: 'register');
 
     try {
       // Validación de correo institucional
       if (!isInstitutionalEmail(email)) {
-        _setError('Solo se permiten correos institucionales UNAM, IPN o UAM.');
+        _showError(
+          AppError.validation('Solo se permiten correos institucionales UNAM, IPN o UAM.'),
+          screenId: 'register',
+        );
         _setLoading(false);
         return false;
       }
@@ -81,6 +87,7 @@ class AuthProvider extends ChangeNotifier {
         'escuela': null,
         'intereses': <String>[],
         'foto': null,
+        'emailVerified': false,
         'createdAt': Timestamp.fromDate(createdAt),
       };
 
@@ -88,40 +95,29 @@ class AuthProvider extends ChangeNotifier {
       await _firestore.collection('users').doc(cred.user!.uid).set(userDoc);
 
       _currentUser = AppUser.fromJson(userDoc);
-      _setError(null);
+      
+      // Enviar código de verificación
+      await _emailVerificationService.sendVerificationCode(
+        uid: cred.user!.uid,
+        email: email,
+        userName: nombre,
+      );
+      
       _setLoading(false);
       return true;
-    } on FirebaseAuthException catch (e) {
-      // Manejo específico de errores de registro
-      switch (e.code) {
-        case 'email-already-in-use':
-          _setError('Este correo ya está registrado.');
-          break;
-        case 'invalid-email':
-          _setError('El correo no tiene un formato válido.');
-          break;
-        case 'weak-password':
-          _setError('La contraseña es demasiado débil.');
-          break;
-        case 'network-request-failed':
-          _setError(
-            'No hay conexión a internet. Verifica tu red e inténtalo de nuevo.',
-          );
-          break;
-        default:
-          _setError('No se pudo crear la cuenta. Intenta de nuevo.');
-      }
-      _setLoading(false);
-      return false;
-    } on SocketException {
-      _setError(
-        'No hay conexión a internet. Verifica tu red e inténtalo de nuevo.',
-      );
-      _setLoading(false);
-      return false;
     } catch (e) {
-      // Cualquier otro error inesperado
-      _setError('Ocurrió un error al registrar al usuario. Intenta de nuevo.');
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          register(
+            email: email,
+            password: password,
+            nombre: nombre,
+            rol: rol,
+            institucion: institucion,
+          );
+        }),
+        screenId: 'register',
+      );
       _setLoading(false);
       return false;
     }
@@ -130,58 +126,77 @@ class AuthProvider extends ChangeNotifier {
   // =========================
   // Login
   // =========================
-  Future<bool> login(String email, String password) async {
+  Future<bool> login(String email, String password, {bool rememberMe = false}) async {
     _setLoading(true);
-    clearError();
+    _errorManager.clearError(screenId: 'login');
 
     try {
-      // IMPORTANTE:
-      // Asegúrate de que AuthService.login NO envuelva los errores
-      // en Exception genérica tipo: Exception('Error en login: $e')
-      // sino que deje pasar FirebaseAuthException y SocketException.
       final user = await _authService.login(email, password);
 
       _currentUser = user;
       await _notificationService.subscribeToUserNotifications(user.uid);
+      
+      // Guardar preferencia de "Recordarme"
+      await _storageService.setRememberMe(rememberMe);
 
       _setLoading(false);
       return true;
-    } on FirebaseAuthException catch (e) {
-      // Errores típicos de login
-      switch (e.code) {
-        case 'user-not-found':
-          _setError('No existe una cuenta con ese correo.');
-          break;
-        case 'wrong-password':
-        case 'invalid-credential': // 👈 AQUÍ EL CAMBIO
-          _setError('Correo o contraseña incorrectos.');
-          break;
-        case 'invalid-email':
-          _setError('El correo no tiene un formato válido.');
-          break;
-        case 'user-disabled':
-          _setError('Esta cuenta ha sido deshabilitada.');
-          break;
-        case 'network-request-failed':
-          _setError(
-            'No hay conexión a internet. Verifica tu red e inténtalo de nuevo.',
-          );
-          break;
-        default:
-          _setError('No se pudo iniciar sesión. Intenta de nuevo.');
-      }
-    } on SocketException {
-      _setError(
-        'No hay conexión a internet. Verifica tu red e inténtalo de nuevo.',
-      );
     } catch (e) {
-      // Si AuthService.login aún lanza Exception('Error en login: ...')
-      // llegaremos aquí. No mostramos el mensaje feo.
-      _setError('No se pudo iniciar sesión. Intenta de nuevo.');
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          login(email, password, rememberMe: rememberMe);
+        }),
+        screenId: 'login',
+      );
+      _setLoading(false);
+      return false;
     }
+  }
 
-    _setLoading(false);
-    return false;
+  // =========================
+  // Auto-Login (Remember Me)
+  // =========================
+  /// Verifica si hay una sesión guardada y la restaura
+  Future<bool> checkAutoLogin() async {
+    try {
+      // Verificar si el usuario tiene "Recordarme" activado
+      final rememberMe = await _storageService.getRememberMe();
+      if (!rememberMe) {
+        return false;
+      }
+
+      // Verificar si Firebase Auth tiene una sesión activa
+      final currentFirebaseUser = _firebaseAuth.currentUser;
+      if (currentFirebaseUser == null) {
+        // No hay sesión de Firebase, limpiar preferencia
+        await _storageService.clearRememberMe();
+        return false;
+      }
+
+      // Cargar datos del usuario desde Firestore
+      final userDoc = await _firestore
+          .collection('users')
+          .doc(currentFirebaseUser.uid)
+          .get();
+
+      if (!userDoc.exists) {
+        // El documento no existe, limpiar sesión
+        await _firebaseAuth.signOut();
+        await _storageService.clearRememberMe();
+        return false;
+      }
+
+      // Restaurar el usuario en el provider
+      _currentUser = AppUser.fromJson(userDoc.data() as Map<String, dynamic>);
+      await _notificationService.subscribeToUserNotifications(_currentUser!.uid);
+      notifyListeners();
+      
+      return true;
+    } catch (e) {
+      // En caso de error, limpiamos la preferencia y retornamos false
+      await _storageService.clearRememberMe();
+      return false;
+    }
   }
 
   // =========================
@@ -189,10 +204,12 @@ class AuthProvider extends ChangeNotifier {
   // =========================
   Future<void> logout() async {
     _setLoading(true);
-    clearError();
 
     await _authService.logout();
     _currentUser = null;
+    
+    // Limpiar preferencia de "Recordarme"
+    await _storageService.clearRememberMe();
 
     _setLoading(false);
     notifyListeners();
@@ -203,41 +220,19 @@ class AuthProvider extends ChangeNotifier {
   // =========================
   Future<bool> resetPassword(String email) async {
     _setLoading(true);
-    clearError();
+    _errorManager.clearError(screenId: 'forgot_password');
 
     try {
       await _authService.resetPassword(email);
       _setLoading(false);
       return true;
-    } on FirebaseAuthException catch (e) {
-      String msg;
-      switch (e.code) {
-        case 'invalid-email':
-          msg = 'El correo no tiene un formato válido.';
-          break;
-        case 'user-not-found':
-          msg = 'No existe una cuenta registrada con este correo.';
-          break;
-        case 'too-many-requests':
-          msg = 'Has hecho demasiadas solicitudes. Intenta más tarde.';
-          break;
-        case 'network-request-failed':
-          msg = 'Error de red. Revisa tu conexión a internet.';
-          break;
-        default:
-          msg = 'Ocurrió un error al enviar el correo de recuperación.';
-      }
-      _setError(msg);
-      _setLoading(false);
-      return false;
-    } on SocketException {
-      _setError(
-        'No hay conexión a internet. Verifica tu red e inténtalo de nuevo.',
-      );
-      _setLoading(false);
-      return false;
     } catch (e) {
-      _setError('Error inesperado. Intenta de nuevo.');
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          resetPassword(email);
+        }),
+        screenId: 'forgot_password',
+      );
       _setLoading(false);
       return false;
     }
@@ -268,7 +263,7 @@ class AuthProvider extends ChangeNotifier {
     if (_currentUser == null) return false;
 
     _setLoading(true);
-    clearError();
+    _errorManager.clearError(screenId: 'edit_profile');
 
     try {
       await _authService.updateProfile(
@@ -287,9 +282,83 @@ class AuthProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _setError('Error al actualizar perfil. Intenta de nuevo.');
+      _showError(
+        AppError.fromException(e, onRetry: () {
+          updateUserProfile(
+            nombre: nombre,
+            foto: foto,
+            intereses: intereses,
+          );
+        }),
+        screenId: 'edit_profile',
+      );
       _setLoading(false);
       return false;
     }
+  }
+
+  // =========================
+  // Verificación de Email
+  // =========================
+  
+  /// Verifica el código OTP ingresado por el usuario
+  Future<Map<String, dynamic>> verifyEmailCode(String code) async {
+    if (_currentUser == null) {
+      return {
+        'success': false,
+        'message': 'No hay usuario autenticado',
+      };
+    }
+
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'verify_email');
+
+    final result = await _emailVerificationService.verifyCode(
+      uid: _currentUser!.uid,
+      code: code.trim(),
+    );
+
+    if (result['success'] == true) {
+      // Actualizar el estado local del usuario
+      _currentUser = _currentUser!.copyWith(emailVerified: true);
+    } else {
+      _showError(
+        AppError.validation(result['message'] as String),
+        screenId: 'verify_email',
+      );
+    }
+
+    _setLoading(false);
+    return result;
+  }
+
+  /// Reenvía el código de verificación
+  Future<Map<String, dynamic>> resendVerificationCode() async {
+    if (_currentUser == null) {
+      return {
+        'success': false,
+        'message': 'No hay usuario autenticado',
+      };
+    }
+
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'verify_email');
+
+    final result = await _emailVerificationService.resendVerificationCode(
+      uid: _currentUser!.uid,
+      email: _currentUser!.email,
+      userName: _currentUser!.nombre,
+    );
+
+    _setLoading(false);
+    
+    if (result['success'] != true) {
+      _showError(
+        AppError.custom(message: result['message'] as String),
+        screenId: 'verify_email',
+      );
+    }
+    
+    return result;
   }
 }

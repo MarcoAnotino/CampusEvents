@@ -1,0 +1,50 @@
+feat(app): mejorar autenticación y gestión de eventos con horario extendido
+
+- Autenticación:
+  - Ajuste de AuthService.login para relanzar FirebaseAuthException sin envolver el error genérico.
+  - Refactor de AuthProvider para:
+    - Manejar estados de carga y error mediante helpers internos (_setLoading, _setError).
+    - Mostrar mensajes de error específicos según e.code (user-not-found, wrong-password, invalid-email, network-request-failed, etc.).
+    - Evitar mostrar mensajes crudos tipo "Exception: Error en login: ...".
+  - Limpieza de errores al iniciar acciones (login, register, resetPassword, logout) mediante clearError().
+
+- Registro de usuarios:
+  - Validación estricta de correo institucional (UNAM, IPN, UAM) en AuthProvider.register.
+  - Persistencia de rol, institución y campos base del usuario en la colección users.
+  - Manejo de errores de registro más amigables (correo ya registrado, formato inválido, contraseña débil, sin conexión).
+
+- Modelo y lógica de eventos:
+  - Se agrega el campo opcional horaFin al modelo Event.
+  - Actualización de Event.copyWith, fromJson y toJson para soportar horaFin.
+  - Actualización de EventService.createEvent para guardar horaFin cuando aplique.
+  - Actualización de EventService.updateEvent para:
+    - Permitir actualizar horaFin (incluyendo la opción de limpiarla).
+    - Mantener imagen solo cuando se envía un valor.
+  - Ajustes en EventProvider.createEvent y EventProvider.updateEvent para recibir y propagar horaFin hacia el servicio.
+
+- Pantalla de creación/edición de eventos:
+  - CreateEventScreen:
+    - Nuevo campo de “Hora de término” (endTimeController) con selector de hora adicional.
+    - Envío de horaFin al crear el evento cuando el usuario la especifica.
+  - EditEventScreen:
+    - Se inicializa y muestra horaFin si el evento la tiene.
+    - Se agrega selector para hora de término.
+    - Se envía horaFin al actualizar el evento (permitiendo dejarla vacía para quitar el fin).
+
+- UI de tarjetas de eventos:
+  - Actualización de EventCard para mostrar:
+    - Rango de horario "horaInicio - horaFin" cuando horaFin existe.
+    - Solo la hora de inicio cuando no hay horaFin.
+  - Mantiene chips de estado (Registrado / Evento lleno) y resto de la info visual sin cambios.
+
+- Moderación y aprobación de eventos:
+  - Integración de campos de moderación en Event/Firestore:
+    - aprobado, estadoModeracion, moderadorId, motivoRechazo.
+  - EventService:
+    - createEvent guarda los eventos como pendientes de aprobación (aprobado = false, estadoModeracion = 'pendiente').
+    - getPendingEvents obtiene eventos pendientes filtrados por institución/escuela.
+    - approveEvent y rejectEvent actualizan estado de moderación y metadata de aprobación/rechazo.
+  - EventProvider:
+    - Soporte para lista de eventos pendientes (_pendingEvents).
+    - Métodos fetchPendingEventsForAdmin, approveEventAsAdmin y rejectEventAsAdmin para flujo de moderación.
+
