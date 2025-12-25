@@ -42,7 +42,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   @override
   void dispose() {
-    context.read<ErrorManager>().clearError(screenId: 'event_details');
+    // No accedemos a context en dispose
     super.dispose();
   }
 
@@ -150,7 +150,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 🔴 Banner de evento cancelado
                       // 🔴 Banner de evento cancelado / rechazado / pendiente
                       if (isCancelled)
                         Container(
@@ -394,6 +393,107 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       ),
                       const SizedBox(height: 24),
 
+                      // ==========================
+                      // INFORMACIÓN DEL ORGANIZADOR (Solo Admin)
+                      // ==========================
+                      if (isAdmin) ...[
+                        const Divider(height: 32),
+                        const Text(
+                          'Información del Organizador',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FutureBuilder<Map<String, dynamic>?>(
+                          future: context.read<AuthProvider>().getUserById(event.organizadorId),
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState == ConnectionState.waiting) {
+                              return Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.shade50,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Colors.blue.shade200),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    ),
+                                    SizedBox(width: 12),
+                                    Text('Cargando información del organizador...'),
+                                  ],
+                                ),
+                              );
+                            }
+
+                            final organizerData = snapshot.data;
+                            final organizerName = organizerData?['nombre'] ?? 'Organizador desconocido';
+                            final organizerEmail = organizerData?['email'] ?? '';
+
+                            return Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.shade50,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.blue.shade200),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.person_outlined,
+                                        color: Colors.blue.shade700,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          organizerName,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (organizerEmail.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.email_outlined,
+                                          color: Colors.grey.shade600,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            organizerEmail,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: Colors.grey.shade700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+
                       // ======================
                       // Botones según rol
                       // ======================
@@ -532,8 +632,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                         );
                                       }
                                     },
-                                    icon: const Icon(Icons.cancel_outlined),
-                                    label: const Text('Cancelar evento'),
+                                    icon: const Icon(Icons.cancel_outlined, color: Colors.white),
+                                    label: const Text('Cancelar evento', style: TextStyle(color: Colors.white)),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.red.shade600,
                                     ),

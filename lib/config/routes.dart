@@ -6,6 +6,7 @@ import '../screens/auth/register_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/verify_email_screen.dart';
 import '../screens/auth/splash_screen.dart';
+import '../screens/auth/pending_approval_screen.dart';
 
 import '../screens/home/home_screen.dart';
 
@@ -22,6 +23,7 @@ import '../screens/profile/profile_screen.dart';
 import '../screens/profile/edit_profile_screen.dart';
 
 import '../screens/admin/admin_pending_events_screen.dart';
+import '../screens/admin/admin_pending_organizers_screen.dart';
 
 
 
@@ -120,6 +122,16 @@ final appRoutes = GoRouter(
     GoRoute(
       path: '/admin-pending-events',
       builder: (context, state) => const AdminPendingEventsScreen(),
+    ),
+
+    GoRoute(
+      path: '/pending-approval',
+      builder: (context, state) => const PendingApprovalScreen(),
+    ),
+
+    GoRoute(
+      path: '/admin-pending-organizers',
+      builder: (context, state) => const AdminPendingOrganizersScreen(),
     ),
 
   ],

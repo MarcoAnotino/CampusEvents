@@ -121,14 +121,40 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               }
 
-              // Admin → botón "Panel admin"
+              // Admin → menú de opciones de administración
               if (user.rol == 'admin') {
-                return IconButton(
+                return PopupMenuButton<String>(
                   icon: const Icon(Icons.admin_panel_settings_outlined),
                   tooltip: 'Panel de administración',
-                  onPressed: () {
-                    context.push('/admin-pending-events');
+                  onSelected: (value) {
+                    if (value == 'events') {
+                      context.push('/admin-pending-events');
+                    } else if (value == 'organizers') {
+                      context.push('/admin-pending-organizers');
+                    }
                   },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'events',
+                      child: Row(
+                        children: [
+                          Icon(Icons.event_note),
+                          SizedBox(width: 12),
+                          Text('Eventos Pendientes'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'organizers',
+                      child: Row(
+                        children: [
+                          Icon(Icons.people_outline),
+                          SizedBox(width: 12),
+                          Text('Organizadores Pendientes'),
+                        ],
+                      ),
+                    ),
+                  ],
                 );
               }
 

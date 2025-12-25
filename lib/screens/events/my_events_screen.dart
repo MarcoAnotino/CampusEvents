@@ -32,7 +32,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
 
   @override
   void dispose() {
-    context.read<ErrorManager>().clearError(screenId: 'user_events');
+    // No accedemos a context en dispose
     super.dispose();
   }
 

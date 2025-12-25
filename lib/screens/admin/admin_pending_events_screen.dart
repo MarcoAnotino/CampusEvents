@@ -37,7 +37,7 @@ class _AdminPendingEventsScreenState extends State<AdminPendingEventsScreen> {
 
   @override
   void dispose() {
-    context.read<ErrorManager>().clearError(screenId: 'admin_events');
+    // No accedemos a context en dispose, ErrorManager se limpiará automáticamente
     super.dispose();
   }
 

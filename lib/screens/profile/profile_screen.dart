@@ -292,6 +292,17 @@ class ProfileScreen extends StatelessWidget {
           },
         ),
 
+        // Mis eventos creados (SOLO para organizadores)
+        if (isOrganizer)
+          ListTile(
+            leading: const Icon(Icons.event_note_outlined),
+            title: const Text('Mis eventos'),
+            subtitle: const Text('Ver eventos que he creado'),
+            onTap: () {
+              context.push('/my-events');
+            },
+          ),
+
         // Cambiar escuela (para estudiantes)
         if (!isOrganizer && !isAdmin)
           ListTile(
@@ -316,6 +327,18 @@ class ProfileScreen extends StatelessWidget {
                 'Revisa y aprueba eventos de tu institución/escuela'),
             onTap: () {
               context.push('/admin-pending-events');
+            },
+          ),
+
+        // Panel de organizadores pendientes SOLO admin
+        if (isAdmin)
+          ListTile(
+            leading: const Icon(Icons.people_outline),
+            title: const Text('Organizadores pendientes'),
+            subtitle: const Text(
+                'Aprueba solicitudes de organizadores de eventos'),
+            onTap: () {
+              context.push('/admin-pending-organizers');
             },
           ),
 

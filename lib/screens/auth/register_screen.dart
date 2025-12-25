@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/error_manager.dart';
 import '../../widgets/error_banner.dart';
 import '../../utils/institution_utils.dart';
+import '../../data/institutions.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({Key? key}) : super(key: key);
@@ -33,6 +34,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String _selectedRole = 'estudiante';
   String? _detectedInstitution;
   bool _isInstitutional = false;
+  String? _selectedSchool; // For organizers
 
   // ========= NOMBRE =========
   bool _isNameValid() => _nameController.text.trim().isNotEmpty;
@@ -58,9 +60,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   void _updateInstitution(String email) {
     final inst = detectInstitution(email.trim());
+    final previousInstitution = _detectedInstitution;
+    
     setState(() {
       _detectedInstitution = inst == 'OTRA' ? null : inst;
       _isInstitutional = isInstitutionalEmail(email.trim());
+      
+      // Reset selected school if institution changed
+      if (previousInstitution != _detectedInstitution) {
+        _selectedSchool = null;
+      }
     });
   }
 
@@ -245,10 +254,79 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (value != null) {
                       setState(() {
                         _selectedRole = value;
+                        // Reset selected school when changing role
+                        if (value != 'organizador') {
+                          _selectedSchool = null;
+                        }
                       });
                     }
                   },
                 ),
+
+                const SizedBox(height: 16),
+
+                // ===== SELECTOR DE ESCUELA (solo para organizadores) =====
+                if (_selectedRole == 'organizador' && _detectedInstitution != null)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        value: _selectedSchool,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Escuela',
+                          hintText: 'Selecciona tu escuela',
+                          prefixIcon: const Icon(Icons.school_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                              color: Colors.grey.shade300,
+                            ),
+                          ),
+                        ),
+                        items: (schoolsByInstitution[_detectedInstitution!] ?? [])
+                            .map((school) => DropdownMenuItem<String>(
+                                  value: school.name,
+                                  child: Text(
+                                    school.name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ))
+                            .toList(),
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedSchool = value;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              size: 14,
+                              color: Colors.blue.shade700,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Como organizador, debes seleccionar tu escuela para crear eventos',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
 
                 const SizedBox(height: 16),
 
@@ -392,6 +470,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             _doPasswordsMatch() &&
                             _emailController.text.isNotEmpty &&
                             _isInstitutional &&
+                            // Si es organizador, debe seleccionar escuela
+                            (_selectedRole != 'organizador' || _selectedSchool != null) &&
                             !authProvider.isLoading;
 
                     return Column(
@@ -421,6 +501,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 nombre: _nameController.text.trim(),
                                 rol: _selectedRole,
                                 institucion: institucion,
+                                escuela: _selectedSchool, // Pass selected school
                               );
 
                               if (success && mounted) {
@@ -492,7 +573,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
-    context.read<ErrorManager>().clearError(screenId: 'register');
+    // No accedemos a context en dispose
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();

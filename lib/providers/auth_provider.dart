@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,6 +12,7 @@ import '../services/error_manager.dart';
 import '../models/user_model.dart';
 import '../models/app_error.dart';
 import '../utils/institution_utils.dart';
+import '../config/timeout_config.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
@@ -53,6 +54,7 @@ class AuthProvider extends ChangeNotifier {
     required String nombre,
     required String rol,
     String? institucion,
+    String? escuela, // Required for organizers
   }) async {
     _setLoading(true);
     _errorManager.clearError(screenId: 'register');
@@ -71,40 +73,80 @@ class AuthProvider extends ChangeNotifier {
       final detectedInst = detectInstitution(email);
       final createdAt = DateTime.now();
 
-      // Crear usuario en Firebase Auth
+      // Crear usuario en Firebase Auth con timeout
       final cred = await _firebaseAuth.createUserWithEmailAndPassword(
         email: email,
         password: password,
+      ).timeout(
+        TimeoutConfig.authTimeout,
+        onTimeout: () {
+          throw TimeoutException(TimeoutConfig.authTimeoutMessage);
+        },
       );
 
       // Documento para Firestore
+      // Organizadores requieren aprobación
+      final isOrganizer = rol == 'organizador';
+      
       final userDoc = {
         'uid': cred.user!.uid,
         'email': email,
         'nombre': nombre,
         'rol': rol,
         'institucion': detectedInst,
-        'escuela': null,
+        'escuela': isOrganizer ? escuela : null,
         'intereses': <String>[],
         'foto': null,
         'emailVerified': false,
+        'approvalStatus': isOrganizer ? 'pending' : null,
         'createdAt': Timestamp.fromDate(createdAt),
       };
 
-      // Guardar en colección users
-      await _firestore.collection('users').doc(cred.user!.uid).set(userDoc);
+      // Guardar en colección users con timeout
+      await _firestore.collection('users').doc(cred.user!.uid).set(userDoc).timeout(
+        TimeoutConfig.authTimeout,
+        onTimeout: () {
+          throw TimeoutException(TimeoutConfig.authTimeoutMessage);
+        },
+      );
 
       _currentUser = AppUser.fromJson(userDoc);
       
-      // Enviar código de verificación
+      // Enviar código de verificación con timeout
       await _emailVerificationService.sendVerificationCode(
         uid: cred.user!.uid,
         email: email,
         userName: nombre,
+      ).timeout(
+        TimeoutConfig.authTimeout,
+        onTimeout: () {
+          throw TimeoutException(TimeoutConfig.authTimeoutMessage);
+        },
       );
       
       _setLoading(false);
       return true;
+    } on TimeoutException catch (e) {
+      _showError(
+        AppError.custom(
+          message: e.message ?? TimeoutConfig.authTimeoutMessage,
+          actionLabel: 'Reintentar',
+          action: () {
+            register(
+              email: email,
+              password: password,
+              nombre: nombre,
+              rol: rol,
+              institucion: institucion,
+              escuela: escuela,
+            );
+          },
+          canRetry: true,
+        ),
+        screenId: 'register',
+      );
+      _setLoading(false);
+      return false;
     } catch (e) {
       _showError(
         AppError.fromException(e, onRetry: () {
@@ -114,6 +156,7 @@ class AuthProvider extends ChangeNotifier {
             nombre: nombre,
             rol: rol,
             institucion: institucion,
+            escuela: escuela,
           );
         }),
         screenId: 'register',
@@ -131,7 +174,35 @@ class AuthProvider extends ChangeNotifier {
     _errorManager.clearError(screenId: 'login');
 
     try {
-      final user = await _authService.login(email, password);
+      // Aplicar timeout a la operación de login
+      final user = await _authService.login(email, password).timeout(
+        TimeoutConfig.authTimeout,
+        onTimeout: () {
+          throw TimeoutException(TimeoutConfig.authTimeoutMessage);
+        },
+      );
+
+      // Verificar si es organizador pendiente de aprobación
+      if (user.rol == 'organizador') {
+        if (user.approvalStatus == 'pending') {
+          _showError(
+            AppError.validation('Tu cuenta está pendiente de aprobación por el administrador de tu escuela.'),
+            screenId: 'login',
+          );
+          // Cerrar sesión de Firebase para que no quede autenticado
+          await _authService.logout();
+          _setLoading(false);
+          return false;
+        } else if (user.approvalStatus == 'rejected') {
+          _showError(
+            AppError.validation('Tu solicitud de organizador fue rechazada. Contacta al administrador para más información.'),
+            screenId: 'login',
+          );
+          await _authService.logout();
+          _setLoading(false);
+          return false;
+        }
+      }
 
       _currentUser = user;
       await _notificationService.subscribeToUserNotifications(user.uid);
@@ -141,6 +212,20 @@ class AuthProvider extends ChangeNotifier {
 
       _setLoading(false);
       return true;
+    } on TimeoutException catch (e) {
+      _showError(
+        AppError.custom(
+          message: e.message ?? TimeoutConfig.authTimeoutMessage,
+          actionLabel: 'Reintentar',
+          action: () {
+            login(email, password, rememberMe: rememberMe);
+          },
+          canRetry: true,
+        ),
+        screenId: 'login',
+      );
+      _setLoading(false);
+      return false;
     } catch (e) {
       _showError(
         AppError.fromException(e, onRetry: () {
@@ -360,5 +445,77 @@ class AuthProvider extends ChangeNotifier {
     }
     
     return result;
+  }
+
+  // =========================
+  // Gestión de Organizadores (Admin)
+  // =========================
+
+  /// Obtiene organizadores pendientes de aprobación para la institución/escuela del admin
+  Future<List<AppUser>> fetchPendingOrganizers({
+    required String? institucion,
+    String? escuela,
+  }) async {
+    try {
+      Query query = _firestore
+          .collection('users')
+          .where('rol', isEqualTo: 'organizador')
+          .where('approvalStatus', isEqualTo: 'pending');
+      
+      if (institucion != null) {
+        query = query.where('institucion', isEqualTo: institucion);
+      }
+      
+      // Si el admin tiene escuela específica, filtrar por ella
+      if (escuela != null) {
+        query = query.where('escuela', isEqualTo: escuela);
+      }
+
+      final snapshot = await query.get();
+      
+      return snapshot.docs
+          .map((doc) => AppUser.fromJson(doc.data() as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /// Aprueba un organizador
+  Future<bool> approveOrganizer(String organizerId) async {
+    try {
+      await _firestore.collection('users').doc(organizerId).update({
+        'approvalStatus': 'approved',
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// Rechaza un organizador
+  Future<bool> rejectOrganizer(String organizerId, {String? motivo}) async {
+    try {
+      await _firestore.collection('users').doc(organizerId).update({
+        'approvalStatus': 'rejected',
+        if (motivo != null) 'rejectionReason': motivo,
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// Obtiene información de un usuario por su ID (para mostrar organizador al admin)
+  Future<Map<String, dynamic>?> getUserById(String uid) async {
+    try {
+      final doc = await _firestore.collection('users').doc(uid).get();
+      if (doc.exists) {
+        return doc.data();
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
   }
 }

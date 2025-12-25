@@ -10,6 +10,7 @@ class AppUser {
   final String? escuela;     // ESCOM, FES Aragón, UAM Azcapo, etc.
   final List<String> intereses;
   final bool emailVerified;  // Track if email has been verified
+  final String? approvalStatus; // null (estudiantes), 'pending', 'approved', 'rejected' (organizadores)
   final DateTime createdAt;
 
   AppUser({
@@ -22,6 +23,7 @@ class AppUser {
     this.escuela,
     List<String>? intereses,
     this.emailVerified = false,
+    this.approvalStatus,
     required this.createdAt,
   }) : intereses = intereses ?? const [];
 
@@ -53,6 +55,7 @@ class AppUser {
           ? List<String>.from(json['intereses'] as List)
           : const [],
       emailVerified: json['emailVerified'] as bool? ?? false,
+      approvalStatus: json['approvalStatus'] as String?,
       createdAt: created,
     );
   }
@@ -69,6 +72,7 @@ class AppUser {
       'escuela': escuela,
       'intereses': intereses,
       'emailVerified': emailVerified,
+      'approvalStatus': approvalStatus,
       'createdAt': Timestamp.fromDate(createdAt),
     };
   }
@@ -84,6 +88,7 @@ class AppUser {
     String? escuela,
     List<String>? intereses,
     bool? emailVerified,
+    String? approvalStatus,
     DateTime? createdAt,
   }) {
     return AppUser(
@@ -96,6 +101,7 @@ class AppUser {
       escuela: escuela ?? this.escuela,
       intereses: intereses ?? this.intereses,
       emailVerified: emailVerified ?? this.emailVerified,
+      approvalStatus: approvalStatus ?? this.approvalStatus,
       createdAt: createdAt ?? this.createdAt,
     );
   }

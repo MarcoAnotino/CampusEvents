@@ -51,7 +51,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen>
 
   @override
   void dispose() {
-    context.read<ErrorManager>().clearError(screenId: 'verify_email');
+    // No accedemos a context en dispose
     _codeController.dispose();
     _resendTimer?.cancel();
     _animationController.dispose();
@@ -105,10 +105,17 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen>
       _animationController.reset();
       _animationController.forward();
 
-      // Esperar animación y navegar
+      // Esperar animación y navegar según rol
       await Future.delayed(const Duration(milliseconds: 1200));
       if (mounted) {
-        context.go('/select-school');
+        final user = authProvider.currentUser;
+        if (user?.rol == 'organizador') {
+          // Organizadores van a pantalla de aprobación pendiente
+          context.go('/pending-approval');
+        } else {
+          // Estudiantes van a seleccionar escuela
+          context.go('/select-school');
+        }
       }
     } else {
       setState(() {

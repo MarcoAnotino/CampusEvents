@@ -235,6 +235,24 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                 const SizedBox.shrink(),
                 const SizedBox(height: 8),
 
+                // Label para la imagen del evento
+                const Text(
+                  'Imagen del evento (opcional)',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Sube un póster o imagen de portada para tu evento',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+
                 // Botón para subir desde galería
                 Row(
                   children: [
@@ -263,6 +281,21 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    if (_pickedImage != null && !_isUploadingImage)
+                      Row(
+                        children: [
+                          const Icon(Icons.check_circle, color: Colors.green, size: 20),
+                          const SizedBox(width: 4),
+                          const Text(
+                            'Imagen subida',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.green,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                   ],
                 ),
@@ -695,7 +728,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
 
   @override
   void dispose() {
-    context.read<ErrorManager>().clearError(screenId: 'create_event');
+    // No accedemos a context en dispose
     _titleController.dispose();
     _descriptionController.dispose();
     _locationController.dispose();

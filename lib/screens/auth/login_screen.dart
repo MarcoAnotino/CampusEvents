@@ -254,7 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    context.read<ErrorManager>().clearError(screenId: 'login');
+    // No accedemos a context en dispose
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
