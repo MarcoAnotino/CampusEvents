@@ -201,33 +201,54 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                               top: 8,
                               right: 8,
                               child: PopupMenuButton(
-                                itemBuilder: (context) => [
-                                  PopupMenuItem(
-                                    child: const Text('Editar'),
-                                    onTap: () {
-                                      // usamos microtask para que cierre el popup antes de navegar
-                                      Future.microtask(() {
-                                        context.push('/edit-event/${event.id}');
-                                      });
-                                    },
-                                  ),
-                                  PopupMenuItem(
-                                    child: const Text('Ver Asistentes'),
-                                    onTap: () {
-                                      Future.microtask(() {
-                                        context.push('/event-attendees/${event.id}');
-                                      });
-                                    },
-                                  ),
-                                  PopupMenuItem(
-                                    child: const Text('Cancelar Evento'),
-                                    onTap: () {
-                                      Future.microtask(() {
-                                        _showCancelDialog(context, event.id);
-                                      });
-                                    },
-                                  ),
-                                ],
+                                itemBuilder: (context) {
+                                  final isRejected = event.estadoModeracion == 'rechazado';
+                                  
+                                  return [
+                                    if (!isRejected) ...[
+                                      PopupMenuItem(
+                                        child: const Text('Editar'),
+                                        onTap: () {
+                                          Future.microtask(() {
+                                            context.push('/edit-event/${event.id}');
+                                          });
+                                        },
+                                      ),
+                                      PopupMenuItem(
+                                        child: const Text('Ver Asistentes'),
+                                        onTap: () {
+                                          Future.microtask(() {
+                                            context.push('/event-attendees/${event.id}');
+                                          });
+                                        },
+                                      ),
+                                      PopupMenuItem(
+                                        child: const Text('Cancelar Evento'),
+                                        onTap: () {
+                                          Future.microtask(() {
+                                            _showCancelDialog(context, event.id);
+                                          });
+                                        },
+                                      ),
+                                    ],
+                                    // Opción de eliminar solo para eventos rechazados
+                                    if (isRejected)
+                                      PopupMenuItem(
+                                        child: const Row(
+                                          children: [
+                                            Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                                            SizedBox(width: 8),
+                                            Text('Eliminar', style: TextStyle(color: Colors.red)),
+                                          ],
+                                        ),
+                                        onTap: () {
+                                          Future.microtask(() {
+                                            _showDeleteDialog(context, event.id, event.motivoRechazo);
+                                          });
+                                        },
+                                      ),
+                                  ];
+                                },
                                 child: Container(
                                   decoration: BoxDecoration(
                                     color: Colors.white,
@@ -306,6 +327,100 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                 }
               },
               child: const Text('Sí, Cancelar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showDeleteDialog(BuildContext context, String eventId, String? motivoRechazo) {
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('Eliminar Evento Rechazado'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '¿Estás seguro de que deseas eliminar este evento? Esta acción no se puede deshacer.',
+              ),
+              if (motivoRechazo != null && motivoRechazo.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Motivo del rechazo:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.red.shade700,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        motivoRechazo,
+                        style: TextStyle(
+                          color: Colors.red.shade700,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+              },
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.of(dialogContext).pop();
+
+                final eventProvider = context.read<EventProvider>();
+                final auth = context.read<AuthProvider>().currentUser;
+
+                try {
+                  final success = await eventProvider.deleteEvent(eventId);
+
+                  if (!mounted) return;
+
+                  if (success) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Evento eliminado correctamente'),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error al eliminar el evento: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              },
+              child: const Text(
+                'Eliminar',
+                style: TextStyle(color: Colors.red),
+              ),
             ),
           ],
         );

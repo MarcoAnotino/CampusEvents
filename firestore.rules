@@ -1,0 +1,135 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ========= Helpers =========
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function isAdmin() {
+      return isSignedIn() && userDoc(request.auth.uid).data.rol == 'admin';
+    }
+
+    function isOrganizerOfResource() {
+      return isSignedIn() && resource.data.organizadorId == request.auth.uid;
+    }
+
+    function isAttendanceUpdate() {
+      return request.resource.data.diff(resource.data)
+               .changedKeys()
+               .hasOnly(['asistentes', 'updatedAt']) &&
+             request.resource.data.asistentes is int &&
+             (
+               request.resource.data.asistentes == resource.data.asistentes + 1 ||
+               request.resource.data.asistentes == resource.data.asistentes - 1
+             ) &&
+             request.resource.data.asistentes >= 0 &&
+             request.resource.data.asistentes <= resource.data.capacidad;
+    }
+
+    function isModerationUpdate() {
+      let allowedKeys = [
+        'aprobado',
+        'estadoModeracion',
+        'moderadorId',
+        'motivoRechazo',
+        'updatedAt',
+        'fechaAprobacion'
+      ];
+      return request.resource.data.diff(resource.data)
+               .changedKeys()
+               .hasOnly(allowedKeys);
+    }
+
+    // Permite al usuario actualizar SOLO tokens y prefs (para notificaciones)
+    function isNotifSelfUpdate(uid) {
+      return isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).changedKeys()
+          .hasOnly(['fcmTokens', 'notificationPrefs']);
+    }
+
+    // Admin puede cambiar approvalStatus / rejectionReason a organizadores
+    function isAdminApprovalUpdate(uid) {
+      return isSignedIn() &&
+        isAdmin() &&
+        resource.data.rol == 'organizador' &&
+        request.resource.data.diff(resource.data).changedKeys()
+          .hasOnly(['approvalStatus', 'rejectionReason']);
+    }
+
+    // ========= USERS =========
+    match /users/{uid} {
+      // Lectura:
+      // - Usuario puede leer su propio perfil
+      // - Admin puede leer organizadores (según tu lógica)
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        (isAdmin() && resource.data.rol == 'organizador')
+      );
+
+      // Crear:
+      // Si tú creas el doc desde la app al registrarse, deja esto.
+      // Si lo crea Cloud Functions, cámbialo a "if false".
+      allow create: if isSignedIn() && request.auth.uid == uid;
+
+      // Update:
+      // 1) Usuario solo puede actualizar fcmTokens + notificationPrefs
+      // 2) Admin puede aprobar/rechazar organizadores
+      allow update: if isNotifSelfUpdate(uid) || isAdminApprovalUpdate(uid);
+
+      // Delete: normalmente bloqueado
+      allow delete: if false;
+    }
+
+    // ========= VERIFICATION CODES =========
+    match /verification_codes/{uid} {
+      allow read, create, update, delete: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ========= EVENTS =========
+    match /events/{eventId} {
+      allow read: if true;
+
+      allow create: if isSignedIn() &&
+        userDoc(request.auth.uid).data.rol in ['organizador', 'admin'];
+
+      allow update, delete: if isSignedIn() && (
+        isOrganizerOfResource() ||
+        isAttendanceUpdate() ||
+        (isAdmin() && isModerationUpdate())
+      );
+    }
+
+    // ========= REGISTRATIONS =========
+    match /registrations/{registrationId} {
+      allow read: if isSignedIn() && (
+        resource.data.usuarioId == request.auth.uid ||
+        isAdmin() ||
+        get(/databases/$(database)/documents/events/$(resource.data.eventoId))
+          .data.organizadorId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() &&
+        request.resource.data.usuarioId == request.auth.uid;
+
+      allow update, delete: if isSignedIn() &&
+        resource.data.usuarioId == request.auth.uid;
+    }
+
+    // ========= NOTIFICATION PREFERENCES (si lo sigues usando como colección aparte) =========
+    match /notificationPreferences/{uid} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ========= NOTIFICATIONS LOG (si lo agregas) =========
+    match /notificationsLog/{logId} {
+      allow read, write: if false;
+    }
+  }
+}

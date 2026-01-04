@@ -5,28 +5,22 @@ import '../services/error_manager.dart';
 import '../models/event_model.dart';
 import '../models/app_error.dart';
 
-enum EventDateFilter {
-  all,
-  upcoming,
-  thisWeek,
-  thisMonth,
-}
+enum EventDateFilter { all, upcoming, thisWeek, thisMonth }
 
 enum EventStatusFilter {
   all,
-  availableOnly,      // sólo eventos con cupo
-  fullOnly,           // sólo eventos llenos
-  excludeCancelled,   // excluir cancelados
+  availableOnly, // sólo eventos con cupo
+  fullOnly, // sólo eventos llenos
+  excludeCancelled, // excluir cancelados
 }
 
 class EventProvider extends ChangeNotifier {
   final EventService _eventService = EventService();
   final RegistrationService _registrationService = RegistrationService();
   final ErrorManager _errorManager;
-  
+
   List<Event> _pendingEvents = [];
   List<Event> get pendingEvents => _pendingEvents;
-
 
   /// Lista base (lo que viene de Firestore para el campus / categoría actual)
   List<Event> _baseEvents = [];
@@ -43,7 +37,7 @@ class EventProvider extends ChangeNotifier {
 
   // Filtros de contexto (campus)
   String? _currentInstitution; // UNAM, IPN, UAM, etc.
-  String? _currentSchool;      // ESCOM, FES Aragón, etc.
+  String? _currentSchool; // ESCOM, FES Aragón, etc.
 
   // Filtros de búsqueda y estado
   String _searchQuery = '';
@@ -96,9 +90,7 @@ class EventProvider extends ChangeNotifier {
         final titulo = e.titulo.toLowerCase();
         final desc = e.descripcion.toLowerCase();
         final ubic = e.ubicacion.toLowerCase();
-        return titulo.contains(q) ||
-            desc.contains(q) ||
-            ubic.contains(q);
+        return titulo.contains(q) || desc.contains(q) || ubic.contains(q);
       }).toList();
     }
 
@@ -108,10 +100,8 @@ class EventProvider extends ChangeNotifier {
         case EventDateFilter.all:
           return true;
         case EventDateFilter.upcoming:
-        // eventos a partir de hoy
-          return !e.fecha.isBefore(
-            DateTime(now.year, now.month, now.day),
-          );
+          // eventos a partir de hoy
+          return !e.fecha.isBefore(DateTime(now.year, now.month, now.day));
         case EventDateFilter.thisWeek:
           final today = DateTime(now.year, now.month, now.day);
           final in7Days = today.add(const Duration(days: 7));
@@ -167,10 +157,7 @@ class EventProvider extends ChangeNotifier {
   // =========================
   // Obtener todos los eventos (por campus)
   // =========================
-  Future<void> fetchAllEvents({
-    String? institucion,
-    String? escuela,
-  }) async {
+  Future<void> fetchAllEvents({String? institucion, String? escuela}) async {
     _setLoading(true);
     _errorManager.clearError(screenId: 'home');
 
@@ -188,9 +175,12 @@ class EventProvider extends ChangeNotifier {
       _setLoading(false);
     } catch (e) {
       _showError(
-        AppError.fromException(e, onRetry: () {
-          fetchAllEvents(institucion: institucion, escuela: escuela);
-        }),
+        AppError.fromException(
+          e,
+          onRetry: () {
+            fetchAllEvents(institucion: institucion, escuela: escuela);
+          },
+        ),
         screenId: 'home',
       );
       _setLoading(false);
@@ -209,9 +199,12 @@ class EventProvider extends ChangeNotifier {
       _setLoading(false);
     } catch (e) {
       _showError(
-        AppError.fromException(e, onRetry: () {
-          fetchUserEvents(userId);
-        }),
+        AppError.fromException(
+          e,
+          onRetry: () {
+            fetchUserEvents(userId);
+          },
+        ),
         screenId: 'user_events',
       );
       _setLoading(false);
@@ -230,9 +223,12 @@ class EventProvider extends ChangeNotifier {
       _setLoading(false);
     } catch (e) {
       _showError(
-        AppError.fromException(e, onRetry: () {
-          fetchEventById(eventId);
-        }),
+        AppError.fromException(
+          e,
+          onRetry: () {
+            fetchEventById(eventId);
+          },
+        ),
         screenId: 'event_details',
       );
       _setLoading(false);
@@ -285,22 +281,25 @@ class EventProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _showError(
-        AppError.fromException(e, onRetry: () {
-          createEvent(
-            titulo: titulo,
-            descripcion: descripcion,
-            categoria: categoria,
-            fecha: fecha,
-            hora: hora,
-            horaFin: horaFin,
-            ubicacion: ubicacion,
-            capacidad: capacidad,
-            organizadorId: organizadorId,
-            imagen: imagen,
-            institucion: institucion,
-            escuela: escuela,
-          );
-        }),
+        AppError.fromException(
+          e,
+          onRetry: () {
+            createEvent(
+              titulo: titulo,
+              descripcion: descripcion,
+              categoria: categoria,
+              fecha: fecha,
+              hora: hora,
+              horaFin: horaFin,
+              ubicacion: ubicacion,
+              capacidad: capacidad,
+              organizadorId: organizadorId,
+              imagen: imagen,
+              institucion: institucion,
+              escuela: escuela,
+            );
+          },
+        ),
         screenId: 'create_event',
       );
       _setLoading(false);
@@ -332,9 +331,12 @@ class EventProvider extends ChangeNotifier {
       _setLoading(false);
     } catch (e) {
       _showError(
-        AppError.fromException(e, onRetry: () {
-          filterByCategory(category);
-        }),
+        AppError.fromException(
+          e,
+          onRetry: () {
+            filterByCategory(category);
+          },
+        ),
         screenId: 'home',
       );
       _setLoading(false);
@@ -361,10 +363,7 @@ class EventProvider extends ChangeNotifier {
 
       _setLoading(false);
     } catch (e) {
-      _showError(
-        AppError.fromException(e),
-        screenId: 'event_details',
-      );
+      _showError(AppError.fromException(e), screenId: 'event_details');
       _setLoading(false);
       rethrow;
     }
@@ -409,19 +408,22 @@ class EventProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _showError(
-        AppError.fromException(e, onRetry: () {
-          updateEvent(
-            eventId: eventId,
-            titulo: titulo,
-            descripcion: descripcion,
-            fecha: fecha,
-            hora: hora,
-            horaFin: horaFin,
-            ubicacion: ubicacion,
-            capacidad: capacidad,
-            imagen: imagen,
-          );
-        }),
+        AppError.fromException(
+          e,
+          onRetry: () {
+            updateEvent(
+              eventId: eventId,
+              titulo: titulo,
+              descripcion: descripcion,
+              fecha: fecha,
+              hora: hora,
+              horaFin: horaFin,
+              ubicacion: ubicacion,
+              capacidad: capacidad,
+              imagen: imagen,
+            );
+          },
+        ),
         screenId: 'edit_event',
       );
       _setLoading(false);
@@ -445,9 +447,15 @@ class EventProvider extends ChangeNotifier {
       _pendingEvents = events;
     } catch (e) {
       _showError(
-        AppError.fromException(e, onRetry: () {
-          fetchPendingEventsForAdmin(institucion: institucion, escuela: escuela);
-        }),
+        AppError.fromException(
+          e,
+          onRetry: () {
+            fetchPendingEventsForAdmin(
+              institucion: institucion,
+              escuela: escuela,
+            );
+          },
+        ),
         screenId: 'admin_events',
       );
     } finally {
@@ -463,10 +471,7 @@ class EventProvider extends ChangeNotifier {
       _setLoading(true);
       _errorManager.clearError(screenId: 'admin_events');
 
-      await _eventService.approveEvent(
-        eventId: eventId,
-        adminId: adminId,
-      );
+      await _eventService.approveEvent(eventId: eventId, adminId: adminId);
 
       // Actualizar lista local de pendientes
       _pendingEvents.removeWhere((e) => e.id == eventId);
@@ -480,10 +485,7 @@ class EventProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _showError(
-        AppError.fromException(e),
-        screenId: 'admin_events',
-      );
+      _showError(AppError.fromException(e), screenId: 'admin_events');
       _setLoading(false);
       return false;
     }
@@ -514,15 +516,31 @@ class EventProvider extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _showError(
-        AppError.fromException(e),
-        screenId: 'admin_events',
-      );
+      _showError(AppError.fromException(e), screenId: 'admin_events');
       _setLoading(false);
       return false;
     }
   }
 
+  // =========================
+  // Eliminar evento (para eventos rechazados)
+  // =========================
+  Future<bool> deleteEvent(String eventId) async {
+    _setLoading(true);
+    _errorManager.clearError(screenId: 'user_events');
 
+    try {
+      await _eventService.deleteEvent(eventId);
 
+      // Eliminar de la lista local de userEvents
+      _userEvents.removeWhere((e) => e.id == eventId);
+
+      _setLoading(false);
+      return true;
+    } catch (e) {
+      _showError(AppError.fromException(e), screenId: 'user_events');
+      _setLoading(false);
+      return false;
+    }
+  }
 }

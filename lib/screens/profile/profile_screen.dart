@@ -354,6 +354,16 @@ class ProfileScreen extends StatelessWidget {
             },
           ),
 
+        // Notificaciones (para todos)
+        ListTile(
+          leading: const Icon(Icons.notifications_outlined),
+          title: const Text('Notificaciones'),
+          subtitle: const Text('Configurar preferencias de notificaciones'),
+          onTap: () {
+            context.push('/notification-preferences');
+          },
+        ),
+
         const Divider(height: 24),
 
         // Cerrar sesión (para todos)

@@ -809,6 +809,20 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                     ],
                                   ),
                                 ),
+                                const SizedBox(height: 12),
+                                // Ver asistentes (Admin también puede ver)
+                                SizedBox(
+                                  height: 48,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () {
+                                      context.push(
+                                        '/event-attendees/${event.id}',
+                                      );
+                                    },
+                                    icon: const Icon(Icons.people_alt_outlined),
+                                    label: const Text('Ver asistentes'),
+                                  ),
+                                ),
                               ],
                             ],
                           )

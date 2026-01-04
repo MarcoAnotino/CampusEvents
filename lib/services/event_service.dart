@@ -355,4 +355,35 @@ class EventService {
       throw Exception('Error al rechazar evento: $e');
     }
   }
+
+  // =========================
+  // Eliminar evento (solo para eventos rechazados)
+  // =========================
+  Future<void> deleteEvent(String eventId) async {
+    try {
+      // Usar batch para eliminar el evento y sus registros de forma atómica
+      final batch = _firestore.batch();
+
+      // Eliminar el documento del evento
+      final eventRef = _firestore.collection('events').doc(eventId);
+      batch.delete(eventRef);
+
+      // Obtener y eliminar todos los registros asociados
+      final registrationsSnapshot = await _firestore
+          .collection('registrations')
+          .where('eventoId', isEqualTo: eventId)
+          .get();
+
+      for (var doc in registrationsSnapshot.docs) {
+        batch.delete(doc.reference);
+      }
+
+      // Ejecutar todas las eliminaciones
+      await batch.commit();
+
+      print('Evento $eventId y ${registrationsSnapshot.size} registros eliminados');
+    } catch (e) {
+      throw Exception('Error al eliminar evento: $e');
+    }
+  }
 }

@@ -3,7 +3,7 @@ description: "Aplicación de gestión de eventos para CampusEvents"
 
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
-publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+publish_to: "none" # Remove this line if you wish to publish to pub.dev
 
 # The following defines the version and build number for your application.
 # A version number is three numbers separated by dots, like 1.2.43
@@ -53,10 +53,12 @@ dependencies:
   image_picker: ^1.0.0
   geolocator: ^14.0.2
   flutter_launcher_icons: ^0.14.4
-  shared_preferences: ^2.2.0  # Persistent storage for user preferences
-  connectivity_plus: ^6.1.2  # Network connectivity monitoring
+  shared_preferences: ^2.2.0 # Persistent storage for user preferences
+  connectivity_plus: ^6.1.2 # Network connectivity monitoring
 
-  mailer: ^6.0.1  # SMTP email sending for verification codes
+  mailer: ^6.0.1 # SMTP email sending for verification codes
+  flutter_local_notifications: ^18.0.1 # Local notifications for foreground messages
+  permission_handler: ^11.3.1 # Permission handling for Android 13+
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -81,7 +83,6 @@ flutter_launcher_icons:
 
 # The following section is specific to Flutter packages.
 flutter:
-
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.

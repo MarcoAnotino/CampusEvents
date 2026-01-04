@@ -25,6 +25,8 @@ import '../screens/profile/edit_profile_screen.dart';
 import '../screens/admin/admin_pending_events_screen.dart';
 import '../screens/admin/admin_pending_organizers_screen.dart';
 
+import '../screens/settings/notification_preferences_screen.dart';
+
 
 
 
@@ -132,6 +134,11 @@ final appRoutes = GoRouter(
     GoRoute(
       path: '/admin-pending-organizers',
       builder: (context, state) => const AdminPendingOrganizersScreen(),
+    ),
+
+    GoRoute(
+      path: '/notification-preferences',
+      builder: (context, state) => const NotificationPreferencesScreen(),
     ),
 
   ],

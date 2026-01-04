@@ -205,7 +205,10 @@ class AuthProvider extends ChangeNotifier {
       }
 
       _currentUser = user;
-      await _notificationService.subscribeToUserNotifications(user.uid);
+      
+      // Inicializar y guardar token FCM
+      await _notificationService.initialize();
+      await _notificationService.initializeDefaultPreferences();
       
       // Guardar preferencia de "Recordarme"
       await _storageService.setRememberMe(rememberMe);
@@ -273,7 +276,11 @@ class AuthProvider extends ChangeNotifier {
 
       // Restaurar el usuario en el provider
       _currentUser = AppUser.fromJson(userDoc.data() as Map<String, dynamic>);
-      await _notificationService.subscribeToUserNotifications(_currentUser!.uid);
+      
+      // Inicializar notificaciones y guardar token FCM
+      await _notificationService.initialize();
+      await _notificationService.initializeDefaultPreferences();
+      
       notifyListeners();
       
       return true;
@@ -290,6 +297,9 @@ class AuthProvider extends ChangeNotifier {
   Future<void> logout() async {
     _setLoading(true);
 
+    // Remover token FCM antes de cerrar sesión
+    await _notificationService.removeCurrentToken();
+    
     await _authService.logout();
     _currentUser = null;
     

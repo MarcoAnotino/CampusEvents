@@ -12,6 +12,10 @@ class AppUser {
   final bool emailVerified;  // Track if email has been verified
   final String? approvalStatus; // null (estudiantes), 'pending', 'approved', 'rejected' (organizadores)
   final DateTime createdAt;
+  
+  // Notificaciones
+  final List<String> fcmTokens; // Tokens FCM de los dispositivos del usuario
+  final Map<String, dynamic>? notificationPrefs; // Preferencias de notificación
 
   AppUser({
     required this.uid,
@@ -25,7 +29,10 @@ class AppUser {
     this.emailVerified = false,
     this.approvalStatus,
     required this.createdAt,
-  }) : intereses = intereses ?? const [];
+    List<String>? fcmTokens,
+    this.notificationPrefs,
+  }) : intereses = intereses ?? const [],
+       fcmTokens = fcmTokens ?? const [];
 
   /// Factory desde JSON / Firestore
   factory AppUser.fromJson(Map<String, dynamic> json) {
@@ -57,6 +64,10 @@ class AppUser {
       emailVerified: json['emailVerified'] as bool? ?? false,
       approvalStatus: json['approvalStatus'] as String?,
       createdAt: created,
+      fcmTokens: json['fcmTokens'] != null
+          ? List<String>.from(json['fcmTokens'] as List)
+          : const [],
+      notificationPrefs: json['notificationPrefs'] as Map<String, dynamic>?,
     );
   }
 
@@ -74,6 +85,8 @@ class AppUser {
       'emailVerified': emailVerified,
       'approvalStatus': approvalStatus,
       'createdAt': Timestamp.fromDate(createdAt),
+      'fcmTokens': fcmTokens,
+      'notificationPrefs': notificationPrefs,
     };
   }
 
@@ -90,6 +103,8 @@ class AppUser {
     bool? emailVerified,
     String? approvalStatus,
     DateTime? createdAt,
+    List<String>? fcmTokens,
+    Map<String, dynamic>? notificationPrefs,
   }) {
     return AppUser(
       uid: uid ?? this.uid,
@@ -103,6 +118,8 @@ class AppUser {
       emailVerified: emailVerified ?? this.emailVerified,
       approvalStatus: approvalStatus ?? this.approvalStatus,
       createdAt: createdAt ?? this.createdAt,
+      fcmTokens: fcmTokens ?? this.fcmTokens,
+      notificationPrefs: notificationPrefs ?? this.notificationPrefs,
     );
   }
 }
