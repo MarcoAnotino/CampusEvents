@@ -91,8 +91,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
           final isFull = event.asistentes >= event.capacidad;
           final auth = context.watch<AuthProvider>().currentUser;
-          final bool isOrganizer =
+          final bool isEventCreator =
               auth != null && auth.uid == event.organizadorId;
+          final bool isAnyOrganizer = auth != null && auth.rol == 'organizador';
           final bool isCancelled = event.estado == 'cancelado';
           final bool isAdmin = auth?.rol == 'admin';
 
@@ -107,6 +108,33 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           final horaTexto = (event.horaFin != null && event.horaFin!.isNotEmpty)
               ? '${event.hora} - ${event.horaFin}'
               : event.hora;
+
+          // Helper to combine date and time string
+          DateTime parseDateTime(DateTime date, String timeStr) {
+            try {
+              final parts = timeStr.split(':');
+              final hour = int.parse(parts[0]);
+              final minute = int.parse(parts[1]);
+              return DateTime(date.year, date.month, date.day, hour, minute);
+            } catch (_) {
+              return date;
+            }
+          }
+
+          final now = DateTime.now();
+          final eventStart = parseDateTime(event.fecha, event.hora);
+
+          DateTime eventEnd;
+          if (event.horaFin != null && event.horaFin!.isNotEmpty) {
+            eventEnd = parseDateTime(event.fecha, event.horaFin!);
+          } else {
+            // Fallback: assumir duración de 2 horas si no hay hora fin
+            eventEnd = eventStart.add(const Duration(hours: 2));
+          }
+
+          // Logic
+          final isRegistrationClosed = now.isAfter(eventStart);
+          final isEventEnded = now.isAfter(eventEnd);
 
           return CustomScrollView(
             slivers: [
@@ -237,6 +265,35 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                   'Los estudiantes aún no pueden verlo en el listado público.',
                                   style: TextStyle(
                                     color: Colors.orange.shade800,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                      if (!isCancelled && !isRejected && isRegistrationClosed)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade100,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.timer_off_outlined,
+                                color: Colors.red.shade700,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'El evento ya cerró las inscripciones, ya no puede registrarse.',
+                                  style: TextStyle(
+                                    color: Colors.red.shade700,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -407,33 +464,45 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         ),
                         const SizedBox(height: 12),
                         FutureBuilder<Map<String, dynamic>?>(
-                          future: context.read<AuthProvider>().getUserById(event.organizadorId),
+                          future: context.read<AuthProvider>().getUserById(
+                            event.organizadorId,
+                          ),
                           builder: (context, snapshot) {
-                            if (snapshot.connectionState == ConnectionState.waiting) {
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
                               return Container(
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
                                   color: Colors.blue.shade50,
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: Colors.blue.shade200),
+                                  border: Border.all(
+                                    color: Colors.blue.shade200,
+                                  ),
                                 ),
                                 child: const Row(
                                   children: [
                                     SizedBox(
                                       width: 16,
                                       height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
                                     ),
                                     SizedBox(width: 12),
-                                    Text('Cargando información del organizador...'),
+                                    Text(
+                                      'Cargando información del organizador...',
+                                    ),
                                   ],
                                 ),
                               );
                             }
 
                             final organizerData = snapshot.data;
-                            final organizerName = organizerData?['nombre'] ?? 'Organizador desconocido';
-                            final organizerEmail = organizerData?['email'] ?? '';
+                            final organizerName =
+                                organizerData?['nombre'] ??
+                                'Organizador desconocido';
+                            final organizerEmail =
+                                organizerData?['email'] ?? '';
 
                             return Container(
                               padding: const EdgeInsets.all(16),
@@ -498,8 +567,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       // Botones según rol
                       // ======================
                       if (!_checkingRegistration) ...[
-                        if (isOrganizer)
-                          // 🔹 Vista ORGANIZADOR
+                        if (isEventCreator)
+                          // 🔹 Vista CREADOR DEL EVENTO
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -529,17 +598,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                               const SizedBox(height: 8),
 
                               // Editar evento
-                              SizedBox(
-                                height: 48,
-                                child: OutlinedButton.icon(
-                                  onPressed: () {
-                                    context.push('/edit-event/${event.id}');
-                                  },
-                                  icon: const Icon(Icons.edit_outlined),
-                                  label: const Text('Editar evento'),
+                              if (!isCancelled) ...[
+                                SizedBox(
+                                  height: 48,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () {
+                                      context.push('/edit-event/${event.id}');
+                                    },
+                                    icon: const Icon(Icons.edit_outlined),
+                                    label: const Text('Editar evento'),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 8),
+                                const SizedBox(height: 8),
+                              ],
 
                               // Cancelar evento (solo si aún no está cancelado)
                               if (!isCancelled)
@@ -632,8 +703,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                         );
                                       }
                                     },
-                                    icon: const Icon(Icons.cancel_outlined, color: Colors.white),
-                                    label: const Text('Cancelar evento', style: TextStyle(color: Colors.white)),
+                                    icon: const Icon(
+                                      Icons.cancel_outlined,
+                                      color: Colors.white,
+                                    ),
+                                    label: const Text(
+                                      'Cancelar evento',
+                                      style: TextStyle(color: Colors.white),
+                                    ),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.red.shade600,
                                     ),
@@ -651,10 +728,150 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                     ),
                                   ),
                                 ),
+
+                              // Eliminar evento (solo si ya terminó)
+                              if (isEventEnded) ...[
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  height: 48,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () async {
+                                      final confirmed = await showDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title: const Text('Eliminar evento'),
+                                          content: const Text(
+                                            '¿Estás seguro de que quieres eliminar este evento? '
+                                            'Esta acción no se puede deshacer.',
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx).pop(false),
+                                              child: const Text('Cancelar'),
+                                            ),
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx).pop(true),
+                                              child: const Text('Eliminar'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+
+                                      if (confirmed != true) return;
+
+                                      try {
+                                        await context
+                                            .read<EventProvider>()
+                                            .deleteEvent(event.id);
+
+                                        if (!mounted) return;
+
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Evento eliminado'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+
+                                        context.pop(); // Regresar a la lista
+                                      } catch (e) {
+                                        if (!mounted) return;
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Error al eliminar: $e',
+                                            ),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      color: Colors.white,
+                                    ),
+                                    label: const Text(
+                                      'Eliminar evento',
+                                      style: TextStyle(color: Colors.white),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.red.shade900,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          )
+                        else if (isAnyOrganizer && !isEventCreator)
+                          // 🔹 Vista OTRO ORGANIZADOR (puede ver asistentes pero no editar)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Divider(height: 32),
+                              const Text(
+                                'Acciones disponibles',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+
+                              // Ver asistentes
+                              SizedBox(
+                                height: 48,
+                                child: OutlinedButton.icon(
+                                  onPressed: () {
+                                    context.push(
+                                      '/event-attendees/${event.id}',
+                                    );
+                                  },
+                                  icon: const Icon(Icons.people_alt_outlined),
+                                  label: const Text('Ver asistentes'),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+
+                              // Mensaje informativo
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.shade50,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: Colors.blue.shade200,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.info_outline,
+                                      color: Colors.blue.shade700,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        'Solo el organizador que creó este evento puede editarlo o cancelarlo.',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.blue.shade700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           )
                         else if (isAdmin)
-                        //  Vista ADMIN
+                          //  Vista ADMIN
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -675,7 +892,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                   height: 48,
                                   child: OutlinedButton.icon(
                                     onPressed: () async {
-                                      final motivoController = TextEditingController();
+                                      final motivoController =
+                                          TextEditingController();
 
                                       final confirmed = await showDialog<bool>(
                                         context: context,
@@ -683,7 +901,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                           title: const Text('Rechazar evento'),
                                           content: Column(
                                             mainAxisSize: MainAxisSize.min,
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 '¿Seguro que deseas rechazar "${event.titulo}"?',
@@ -691,9 +910,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                               const SizedBox(height: 8),
                                               TextField(
                                                 controller: motivoController,
-                                                decoration: const InputDecoration(
-                                                  labelText: 'Motivo (opcional)',
-                                                ),
+                                                decoration:
+                                                    const InputDecoration(
+                                                      labelText:
+                                                          'Motivo (opcional)',
+                                                    ),
                                               ),
                                             ],
                                           ),
@@ -714,24 +935,30 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
                                       if (confirmed != true) return;
 
-                                      final authProvider = context.read<AuthProvider>();
+                                      final authProvider = context
+                                          .read<AuthProvider>();
                                       final admin = authProvider.currentUser;
                                       if (admin == null) return;
 
                                       final success = await context
                                           .read<EventProvider>()
                                           .rejectEventAsAdmin(
-                                        eventId: event.id,
-                                        adminId: admin.uid,
-                                        motivo: motivoController.text.trim().isEmpty
-                                            ? null
-                                            : motivoController.text.trim(),
-                                      );
+                                            eventId: event.id,
+                                            adminId: admin.uid,
+                                            motivo:
+                                                motivoController.text
+                                                    .trim()
+                                                    .isEmpty
+                                                ? null
+                                                : motivoController.text.trim(),
+                                          );
 
                                       if (!mounted) return;
 
                                       if (success) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           const SnackBar(
                                             content: Text('Evento rechazado'),
                                             backgroundColor: Colors.red,
@@ -753,21 +980,24 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                   height: 48,
                                   child: ElevatedButton.icon(
                                     onPressed: () async {
-                                      final authProvider = context.read<AuthProvider>();
+                                      final authProvider = context
+                                          .read<AuthProvider>();
                                       final admin = authProvider.currentUser;
                                       if (admin == null) return;
 
                                       final success = await context
                                           .read<EventProvider>()
                                           .approveEventAsAdmin(
-                                        eventId: event.id,
-                                        adminId: admin.uid,
-                                      );
+                                            eventId: event.id,
+                                            adminId: admin.uid,
+                                          );
 
                                       if (!mounted) return;
 
                                       if (success) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           const SnackBar(
                                             content: Text('Evento aprobado'),
                                             backgroundColor: Colors.green,
@@ -779,8 +1009,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                     label: const Text('Aprobar'),
                                   ),
                                 ),
-                              ]
-                              else ...[
+                              ] else ...[
                                 // Estado cuando NO está pendiente (ya aprobado o rechazado)
                                 Container(
                                   padding: const EdgeInsets.all(12),
@@ -826,7 +1055,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                               ],
                             ],
                           )
-
                         else if (!isCancelled && event.aprobado)
                           //  Vista ESTUDIANTE (solo si NO está cancelado)
                           Consumer<RegistrationProvider>(
@@ -835,7 +1063,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                 children: [
                                   // Error banner
                                   const ErrorBanner(screenId: 'event_details'),
-                                  
+
                                   SizedBox(
                                     width: double.infinity,
                                     height: 56,
@@ -843,6 +1071,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                       onPressed:
                                           _isRegistered ||
                                               isFull ||
+                                              isRegistrationClosed ||
                                               registrationProvider.isLoading
                                           ? null
                                           : () async {
@@ -941,6 +1170,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                           : Text(
                                               _isRegistered
                                                   ? 'Ya estás registrado'
+                                                  : isRegistrationClosed
+                                                  ? 'Inscripciones Cerradas'
                                                   : isFull
                                                   ? 'Evento Lleno'
                                                   : 'Registrarse',

@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../models/user_model.dart';
-
+import '../../data/institutions.dart';
 
 String roleLabel(AppUser user) {
   switch (user.rol) {
@@ -43,8 +43,6 @@ Color roleTextColor(AppUser user) {
   }
 }
 
-
-
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -55,9 +53,7 @@ class ProfileScreen extends StatelessWidget {
 
     if (user == null) {
       return const Scaffold(
-        body: Center(
-          child: Text('No hay usuario autenticado'),
-        ),
+        body: Center(child: Text('No hay usuario autenticado')),
       );
     }
 
@@ -100,18 +96,17 @@ class ProfileScreen extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: 32,
-          backgroundImage:
-          user.foto != null && user.foto!.trim().isNotEmpty
+          backgroundImage: user.foto != null && user.foto!.trim().isNotEmpty
               ? NetworkImage(user.foto!.trim())
               : null,
           child: (user.foto == null || user.foto!.trim().isEmpty)
               ? Text(
-            initials.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          )
+                  initials.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                )
               : null,
         ),
         const SizedBox(width: 16),
@@ -131,28 +126,23 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 user.email,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey.shade700,
-                ),
+                style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
               ),
               const SizedBox(height: 4),
               Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: roleBorderColor(user),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                  child: Text(
-                    roleLabel(user),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: roleTextColor(user),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  )
-
+                child: Text(
+                  roleLabel(user),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: roleTextColor(user),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),
@@ -163,9 +153,7 @@ class ProfileScreen extends StatelessWidget {
 
   Widget _buildInfoSection(AppUser user) {
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 2,
       child: Padding(
         padding: const EdgeInsets.all(14.0),
@@ -174,39 +162,32 @@ class ProfileScreen extends StatelessWidget {
           children: [
             const Text(
               'Información académica',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             _buildInfoRow(
               icon: Icons.school_outlined,
               label: 'Institución',
               value: user.institucion ?? 'No especificada',
+              logoPath: _getInstitutionLogo(user.institucion),
             ),
             const SizedBox(height: 8),
             _buildInfoRow(
               icon: Icons.account_balance_outlined,
               label: 'Escuela/Facultad',
               value: user.escuela ?? 'No seleccionada',
+              logoPath: _getSchoolLogo(user.institucion, user.escuela),
             ),
             const SizedBox(height: 16),
             const Text(
               'Intereses',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             if (user.intereses.isEmpty)
               Text(
                 'Aún no has agregado intereses.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey.shade600,
-                ),
+                style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
               )
             else
               Wrap(
@@ -215,10 +196,10 @@ class ProfileScreen extends StatelessWidget {
                 children: user.intereses
                     .map(
                       (i) => Chip(
-                    label: Text(i),
-                    backgroundColor: Colors.blue.shade50,
-                  ),
-                )
+                        label: Text(i),
+                        backgroundColor: Colors.blue.shade50,
+                      ),
+                    )
                     .toList(),
               ),
           ],
@@ -227,18 +208,43 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  String? _getInstitutionLogo(String? institution) {
+    if (institution == null) return null;
+    switch (institution.toUpperCase()) {
+      case 'IPN':
+        return 'assets/logos/ipn/ipn_logo.png';
+      case 'UNAM':
+        return 'assets/logos/unam/unam_logo.png';
+      case 'UAM':
+        return 'assets/logos/uam/uam.png';
+      default:
+        return null;
+    }
+  }
+
+  String? _getSchoolLogo(String? institution, String? school) {
+    if (institution == null || school == null) return null;
+
+    final schools = schoolsByInstitution[institution];
+    if (schools == null) return null;
+
+    try {
+      final schoolInfo = schools.firstWhere((s) => s.name == school);
+      return schoolInfo.logoAsset;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Widget _buildInfoRow({
     required IconData icon,
     required String label,
     required String value,
+    String? logoPath,
   }) {
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 20,
-          color: Colors.blue.shade700,
-        ),
+        Icon(icon, size: 20, color: Colors.blue.shade700),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -246,18 +252,29 @@ class ProfileScreen extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                ),
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
               ),
               const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
+              Row(
+                children: [
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (logoPath != null) ...[
+                    const SizedBox(width: 8),
+                    Image.asset(
+                      logoPath,
+                      height: 20,
+                      width: 20,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
@@ -275,10 +292,7 @@ class ProfileScreen extends StatelessWidget {
       children: [
         const Text(
           'Acciones',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 12),
 
@@ -324,7 +338,8 @@ class ProfileScreen extends StatelessWidget {
             leading: const Icon(Icons.fact_check_outlined),
             title: const Text('Eventos pendientes por aprobar'),
             subtitle: const Text(
-                'Revisa y aprueba eventos de tu institución/escuela'),
+              'Revisa y aprueba eventos de tu institución/escuela',
+            ),
             onTap: () {
               context.push('/admin-pending-events');
             },
@@ -336,9 +351,31 @@ class ProfileScreen extends StatelessWidget {
             leading: const Icon(Icons.people_outline),
             title: const Text('Organizadores pendientes'),
             subtitle: const Text(
-                'Aprueba solicitudes de organizadores de eventos'),
+              'Aprueba solicitudes de organizadores de eventos',
+            ),
             onTap: () {
               context.push('/admin-pending-organizers');
+            },
+          ),
+        if (isAdmin)
+          ListTile(
+            leading: const Icon(Icons.people),
+            title: const Text('Ver organizadores'),
+            subtitle: const Text('Consulta la lista de organizadores activos'),
+            onTap: () {
+              context.push('/admin-approved-organizers');
+            },
+          ),
+
+        if (isAdmin)
+          ListTile(
+            leading: const Icon(Icons.event),
+            title: const Text('Ver todos los eventos'),
+            subtitle: const Text(
+              'Visualiza todos los eventos de tu institución/escuela',
+            ),
+            onTap: () {
+              context.push('/admin-all-events');
             },
           ),
 
@@ -347,8 +384,7 @@ class ProfileScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.event_available_outlined),
             title: const Text('Mis eventos registrados'),
-            subtitle:
-            const Text('Ver los eventos donde estás registrado'),
+            subtitle: const Text('Ver los eventos donde estás registrado'),
             onTap: () {
               context.push('/my-registrations');
             },

@@ -22,6 +22,10 @@ class EventProvider extends ChangeNotifier {
   List<Event> _pendingEvents = [];
   List<Event> get pendingEvents => _pendingEvents;
 
+  /// Lista de TODOS los eventos para el admin (sin filtrar por estado)
+  List<Event> _allEventsForAdmin = [];
+  List<Event> get allEventsForAdmin => _allEventsForAdmin;
+
   /// Lista base (lo que viene de Firestore para el campus / categoría actual)
   List<Event> _baseEvents = [];
 
@@ -523,7 +527,7 @@ class EventProvider extends ChangeNotifier {
   }
 
   // =========================
-  // Eliminar evento (para eventos rechazados)
+  // Eliminar evento (para eventos rechazados y cancelados)
   // =========================
   Future<bool> deleteEvent(String eventId) async {
     _setLoading(true);
@@ -541,6 +545,38 @@ class EventProvider extends ChangeNotifier {
       _showError(AppError.fromException(e), screenId: 'user_events');
       _setLoading(false);
       return false;
+    }
+  }
+
+  // =========================
+  // Obtener TODOS los eventos para admin (sin filtrar por aprobado)
+  // =========================
+  Future<void> fetchAllEventsForAdmin({
+    String? institucion,
+    String? escuela,
+  }) async {
+    try {
+      _setLoading(true);
+      _errorManager.clearError(screenId: 'admin_all_events');
+
+      final events = await _eventService.getAllEventsForAdmin(
+        institucion: institucion ?? _currentInstitution,
+        escuela: escuela ?? _currentSchool,
+      );
+
+      _allEventsForAdmin = events;
+    } catch (e) {
+      _showError(
+        AppError.fromException(
+          e,
+          onRetry: () {
+            fetchAllEventsForAdmin(institucion: institucion, escuela: escuela);
+          },
+        ),
+        screenId: 'admin_all_events',
+      );
+    } finally {
+      _setLoading(false);
     }
   }
 }

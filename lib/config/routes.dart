@@ -17,30 +17,22 @@ import '../screens/events/event_attendees_screen.dart';
 import '../screens/events/edit_event_screen.dart';
 import '../screens/events/my_registrations_screen.dart';
 
-
 import '../screens/profile/select_school_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/profile/edit_profile_screen.dart';
 
 import '../screens/admin/admin_pending_events_screen.dart';
 import '../screens/admin/admin_pending_organizers_screen.dart';
+import '../screens/admin/admin_all_events_screen.dart';
+import '../screens/admin/admin_approved_organizers_screen.dart';
 
 import '../screens/settings/notification_preferences_screen.dart';
-
-
-
 
 final appRoutes = GoRouter(
   initialLocation: '/',
   routes: [
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const SplashScreen(),
-    ),
-    GoRoute(
-      path: '/login',
-      builder: (context, state) => const LoginScreen(),
-    ),
+    GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
+    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(
       path: '/register',
       builder: (context, state) => const RegisterScreen(),
@@ -49,10 +41,7 @@ final appRoutes = GoRouter(
       path: '/verify-email',
       builder: (context, state) => const VerifyEmailScreen(),
     ),
-    GoRoute(
-      path: '/home',
-      builder: (context, state) => const HomeScreen(),
-    ),
+    GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
 
     // Detalle de evento
     GoRoute(
@@ -137,9 +126,18 @@ final appRoutes = GoRouter(
     ),
 
     GoRoute(
+      path: '/admin-approved-organizers',
+      builder: (context, state) => const AdminApprovedOrganizersScreen(),
+    ),
+
+    GoRoute(
       path: '/notification-preferences',
       builder: (context, state) => const NotificationPreferencesScreen(),
     ),
 
+    GoRoute(
+      path: '/admin-all-events',
+      builder: (context, state) => const AdminAllEventsScreen(),
+    ),
   ],
 );

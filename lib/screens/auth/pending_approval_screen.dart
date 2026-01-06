@@ -46,10 +46,7 @@ class PendingApprovalScreen extends StatelessWidget {
                   // Título
                   const Text(
                     'Cuenta Pendiente de Aprobación',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
@@ -67,10 +64,11 @@ class PendingApprovalScreen extends StatelessWidget {
                   const SizedBox(height: 12),
 
                   Text(
-                    'Recibirás una notificación cuando tu cuenta sea aprobada.',
+                    'Recibirás un correo electrónico cuando tu cuenta sea aprobada o rechazada.',
                     style: TextStyle(
                       fontSize: 14,
                       color: Colors.grey.shade600,
+                      fontWeight: FontWeight.w600,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -88,14 +86,14 @@ class PendingApprovalScreen extends StatelessWidget {
                     child: Row(
                       children: [
                         Icon(
-                          Icons.info_outline,
+                          Icons.email_outlined,
                           color: Colors.blue.shade700,
                           size: 24,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Este proceso puede tomar algunas horas. Te notificaremos por correo electrónico cuando tu cuenta sea aprobada.',
+                            'Revisa tu bandeja de entrada y spam. Te enviaremos un correo con la decisión del administrador.',
                             style: TextStyle(
                               fontSize: 13,
                               color: Colors.blue.shade900,

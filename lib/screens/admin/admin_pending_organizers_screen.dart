@@ -283,7 +283,7 @@ class _AdminPendingOrganizersScreenState
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.green.shade600,
             ),
-            child: const Text('Aprobar'),
+            child: const Text('Aprobar', style: TextStyle(color: Colors.white),),
           ),
         ],
       ),

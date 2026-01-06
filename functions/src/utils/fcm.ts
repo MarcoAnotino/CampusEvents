@@ -184,7 +184,7 @@ export async function getUserReminderTime(userId: string): Promise<number> {
  */
 export async function logNotification(logData: {
   userId: string;
-  eventId: string;
+  eventId?: string;
   tipo: string;
   timestampSlot?: Date;
   success: boolean;

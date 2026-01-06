@@ -77,7 +77,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 // Email Field
                 TextField(
                   controller: _emailController,
-                  onChanged: (_) => context.read<ErrorManager>().clearError(screenId: 'login'),
+                  onChanged: (_) => context.read<ErrorManager>().clearError(
+                    screenId: 'login',
+                  ),
                   decoration: InputDecoration(
                     labelText: 'Email',
                     hintText: 'tu@email.com',
@@ -97,7 +99,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
-                  onChanged: (_) => context.read<ErrorManager>().clearError(screenId: 'login'),
+                  onChanged: (_) => context.read<ErrorManager>().clearError(
+                    screenId: 'login',
+                  ),
                   decoration: InputDecoration(
                     labelText: 'Contraseña',
                     hintText: '••••••••',
@@ -159,7 +163,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         // Error banner
                         const ErrorBanner(screenId: 'login'),
-                        
+
                         // Login Button
                         SizedBox(
                           width: double.infinity,
@@ -168,14 +172,28 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: authProvider.isLoading
                                 ? null
                                 : () async {
-                                    final success = await authProvider.login(
+                                    final status = await authProvider.login(
                                       _emailController.text.trim(),
                                       _passwordController.text,
                                       rememberMe: _rememberMe,
                                     );
 
-                                    if (success && mounted) {
-                                      context.go('/home');
+                                    if (mounted) {
+                                      switch (status) {
+                                        case AuthStatus.success:
+                                          context.go('/home');
+                                          break;
+                                        case AuthStatus.verificationNeeded:
+                                          context.push('/verify-email');
+                                          break;
+                                        // Los otros casos (pendingApproval, rejected, error)
+                                        // ya muestran _showError en el provider, así que
+                                        // no necesitamos hacer nada más aquí, se quedan en login.
+                                        case AuthStatus.pendingApproval:
+                                        case AuthStatus.rejected:
+                                        case AuthStatus.error:
+                                          break;
+                                      }
                                     }
                                   },
                             style: ElevatedButton.styleFrom(

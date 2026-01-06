@@ -54,6 +54,33 @@ service cloud.firestore {
           .hasOnly(['fcmTokens', 'notificationPrefs']);
     }
 
+    // Permite al usuario actualizar su estado de verificación de email
+    function isEmailVerificationUpdate(uid) {
+      return isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).changedKeys()
+          .hasOnly(['emailVerified']) &&
+        request.resource.data.emailVerified == true;
+    }
+
+    // Permite al usuario seleccionar/actualizar su escuela
+    function isSchoolSelectionUpdate(uid) {
+      return isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).changedKeys()
+          .hasOnly(['escuela']) &&
+        request.resource.data.escuela is string;
+    }
+
+    // Permite al usuario actualizar su perfil (nombre, foto, intereses)
+    function isProfileUpdate(uid) {
+      let allowedFields = ['nombre', 'foto', 'intereses', 'updatedAt'];
+      return isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).changedKeys()
+          .hasOnly(allowedFields);
+    }
+
     // Admin puede cambiar approvalStatus / rejectionReason a organizadores
     function isAdminApprovalUpdate(uid) {
       return isSignedIn() &&
@@ -80,8 +107,11 @@ service cloud.firestore {
 
       // Update:
       // 1) Usuario solo puede actualizar fcmTokens + notificationPrefs
-      // 2) Admin puede aprobar/rechazar organizadores
-      allow update: if isNotifSelfUpdate(uid) || isAdminApprovalUpdate(uid);
+      // 2) Usuario puede actualizar emailVerified durante verificación
+      // 3) Usuario puede seleccionar/actualizar su escuela
+      // 4) Usuario puede actualizar su perfil (nombre, foto, intereses)
+      // 5) Admin puede aprobar/rechazar organizadores
+      allow update: if isNotifSelfUpdate(uid) || isEmailVerificationUpdate(uid) || isSchoolSelectionUpdate(uid) || isProfileUpdate(uid) || isAdminApprovalUpdate(uid);
 
       // Delete: normalmente bloqueado
       allow delete: if false;
@@ -99,10 +129,17 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         userDoc(request.auth.uid).data.rol in ['organizador', 'admin'];
 
-      allow update, delete: if isSignedIn() && (
+      // Separate update and delete logic
+      allow update: if isSignedIn() && (
         isOrganizerOfResource() ||
         isAttendanceUpdate() ||
         (isAdmin() && isModerationUpdate())
+      );
+      
+      // Allow delete if organizer or admin
+      allow delete: if isSignedIn() && (
+        isOrganizerOfResource() ||
+        isAdmin()
       );
     }
 
@@ -118,8 +155,20 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         request.resource.data.usuarioId == request.auth.uid;
 
-      allow update, delete: if isSignedIn() &&
+      // Allow update if it is the own user
+      allow update: if isSignedIn() &&
         resource.data.usuarioId == request.auth.uid;
+
+      // Allow delete if:
+      // 1. Own user (unsubscribing)
+      // 2. Admin
+      // 3. Organizer of the event (for cascading delete or moderation)
+      allow delete: if isSignedIn() && (
+        resource.data.usuarioId == request.auth.uid ||
+        isAdmin() ||
+        get(/databases/$(database)/documents/events/$(resource.data.eventoId))
+          .data.organizadorId == request.auth.uid
+      );
     }
 
     // ========= NOTIFICATION PREFERENCES (si lo sigues usando como colección aparte) =========

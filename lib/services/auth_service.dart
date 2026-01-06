@@ -12,8 +12,7 @@ class AuthService {
   Future<AppUser> login(String email, String password) async {
     // 🔹 Si hay error de Auth (correo no existe, contraseña mala, etc.),
     //    Firebase lanza FirebaseAuthException y sube tal cual.
-    final fb.UserCredential result =
-    await _auth.signInWithEmailAndPassword(
+    final fb.UserCredential result = await _auth.signInWithEmailAndPassword(
       email: email,
       password: password,
     );
@@ -45,8 +44,7 @@ class AuthService {
     required String rol,
   }) async {
     // Dejamos que FirebaseAuth lance FirebaseAuthException si hay error
-    final fb.UserCredential result =
-    await _auth.createUserWithEmailAndPassword(
+    final fb.UserCredential result = await _auth.createUserWithEmailAndPassword(
       email: email,
       password: password,
     );

@@ -1,8 +1,5 @@
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:mailer/mailer.dart';
-import 'package:mailer/smtp_server.dart';
-import '../config/email_config.dart';
 
 /// Servicio para manejar la verificación de email con códigos OTP
 class EmailVerificationService {
@@ -11,31 +8,9 @@ class EmailVerificationService {
   /// Genera un código OTP de 6 dígitos
   String _generateOTP() {
     final random = Random();
-    final code = random.nextInt(900000) + 100000; // Genera número entre 100000 y 999999
+    final code =
+        random.nextInt(900000) + 100000; // Genera número entre 100000 y 999999
     return code.toString();
-  }
-
-  /// Envía email con código de verificación vía SMTP
-  Future<bool> _sendEmailViaSMTP(String toEmail, String code, String userName) async {
-    try {
-      // Configurar servidor SMTP de Gmail
-      final smtpServer = gmail(EmailConfig.username, EmailConfig.password);
-
-      // Crear mensaje
-      final message = Message()
-        ..from = Address(EmailConfig.username, EmailConfig.fromName)
-        ..recipients.add(toEmail)
-        ..subject = EmailConfig.verificationSubject
-        ..html = EmailConfig.getVerificationEmailBody(code, userName);
-
-      // Enviar email
-      final sendReport = await send(message, smtpServer);
-      print('📧 Email enviado exitosamente: ${sendReport.toString()}');
-      return true;
-    } catch (e) {
-      print('❌ Error al enviar email: $e');
-      return false;
-    }
   }
 
   /// Genera, guarda y envía código de verificación
@@ -55,6 +30,7 @@ class EmailVerificationService {
         'uid': uid,
         'code': code,
         'email': email,
+        'userName': userName,
         'createdAt': Timestamp.fromDate(now),
         'expiresAt': Timestamp.fromDate(expiresAt),
         'verified': false,
@@ -64,15 +40,15 @@ class EmailVerificationService {
       print('🔐 Código de verificación generado para $email: $code');
       print('⏰ Expira en: ${expiresAt.toString()}');
 
-      // Enviar email
-      final emailSent = await _sendEmailViaSMTP(email, code, userName);
+      // NOTA: El envío del email ahora lo maneja una Cloud Function (onVerificationCreated)
+      // que escucha la creación de este documento.
+      // Ya no enviamos el email desde el cliente para evitar bloqueos SMTP.
+      print('📧 Solicitud de envío de código delegada al backend');
 
       return {
         'success': true,
-        'emailSent': emailSent,
-        'message': emailSent
-            ? 'Código enviado exitosamente'
-            : 'Código guardado pero no se pudo enviar el email',
+        'emailSent': true, // Asumimos true porque se delegó al backend
+        'message': 'Código enviado exitosamente',
       };
     } catch (e) {
       print('❌ Error al crear código de verificación: $e');
@@ -100,7 +76,7 @@ class EmailVerificationService {
         await _firestore.collection('users').doc(uid).update({
           'emailVerified': true,
         });
-        
+
         // Eliminar código de verificación si existe
         try {
           await _firestore.collection('verification_codes').doc(uid).delete();
@@ -115,7 +91,10 @@ class EmailVerificationService {
       // ==========================================
 
       // Obtener código de Firestore
-      final doc = await _firestore.collection('verification_codes').doc(uid).get();
+      final doc = await _firestore
+          .collection('verification_codes')
+          .doc(uid)
+          .get();
 
       if (!doc.exists) {
         return {
@@ -131,10 +110,7 @@ class EmailVerificationService {
 
       // Verificar si ya fue usado
       if (verified) {
-        return {
-          'success': false,
-          'message': 'Este código ya fue utilizado',
-        };
+        return {'success': false, 'message': 'Este código ya fue utilizado'};
       }
 
       // Verificar si expiró
@@ -142,7 +118,7 @@ class EmailVerificationService {
         // Eliminar código expirado
         await _firestore.collection('verification_codes').doc(uid).delete();
         print('🗑️ Código expirado eliminado');
-        
+
         return {
           'success': false,
           'message': 'El código ha expirado. Solicita uno nuevo',
@@ -151,10 +127,7 @@ class EmailVerificationService {
 
       // Verificar si el código coincide
       if (storedCode != code) {
-        return {
-          'success': false,
-          'message': 'Código incorrecto',
-        };
+        return {'success': false, 'message': 'Código incorrecto'};
       }
 
       // Marcar email como verificado en el documento del usuario
@@ -168,16 +141,10 @@ class EmailVerificationService {
       print('✅ Email verificado exitosamente para UID: $uid');
       print('🗑️ Código de verificación eliminado');
 
-      return {
-        'success': true,
-        'message': '¡Email verificado exitosamente!',
-      };
+      return {'success': true, 'message': '¡Email verificado exitosamente!'};
     } catch (e) {
       print('❌ Error al verificar código: $e');
-      return {
-        'success': false,
-        'message': 'Error al verificar código: $e',
-      };
+      return {'success': false, 'message': 'Error al verificar código: $e'};
     }
   }
 

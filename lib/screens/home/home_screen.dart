@@ -176,7 +176,6 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
         ],
-
       ),
       body: RefreshIndicator(
         onRefresh: _refreshEvents,
@@ -435,10 +434,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 context.push('/create-event');
               },
               backgroundColor: Colors.blue.shade700,
-              child: const Icon(
-                Icons.add,
-                color: Colors.white,
-              ),
+              child: const Icon(Icons.add, color: Colors.white),
             );
           }
           return const SizedBox.shrink();
@@ -483,32 +479,54 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
-                  child: schoolInfo?.logoAsset != null
-                      ? Image.asset(
-                          schoolInfo!.logoAsset,
-                          fit: BoxFit.contain,
+                  child: (user.foto != null && user.foto!.isNotEmpty)
+                      ? Image.network(
+                          user.foto!,
+                          fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
-                            // fallback: inicial
-                            return Center(
-                              child: Text(
-                                (escuela ?? 'C')[0],
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            );
+                            // Si falla la carga de la foto, mostrar logo de escuela
+                            return schoolInfo?.logoAsset != null
+                                ? Image.asset(
+                                    schoolInfo!.logoAsset,
+                                    fit: BoxFit.contain,
+                                  )
+                                : Center(
+                                    child: Text(
+                                      (escuela ?? 'C')[0],
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  );
                           },
                         )
-                      : Center(
-                          child: Text(
-                            (escuela ?? 'C')[0],
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
+                      : (schoolInfo?.logoAsset != null
+                            ? Image.asset(
+                                schoolInfo!.logoAsset,
+                                fit: BoxFit.contain,
+                                errorBuilder: (context, error, stackTrace) {
+                                  // fallback: inicial
+                                  return Center(
+                                    child: Text(
+                                      (escuela ?? 'C')[0],
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              )
+                            : Center(
+                                child: Text(
+                                  (escuela ?? 'C')[0],
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              )),
                 ),
               ),
               const SizedBox(width: 12),

@@ -23,9 +23,9 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
       context.read<ErrorManager>().clearError(screenId: 'user_events');
       final authProvider = context.read<AuthProvider>();
       if (authProvider.currentUser != null) {
-        context
-            .read<EventProvider>()
-            .fetchUserEvents(authProvider.currentUser!.uid);
+        context.read<EventProvider>().fetchUserEvents(
+          authProvider.currentUser!.uid,
+        );
       }
     });
   }
@@ -59,13 +59,10 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
         ],
       ),
 
-
       body: Consumer<EventProvider>(
         builder: (context, eventProvider, _) {
           if (eventProvider.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
 
           // Display error using ErrorBanner
@@ -84,7 +81,8 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                     }
                   },
                   icon: const Icon(Icons.refresh, color: Colors.white),
-                  label: const Text('Reintentar',
+                  label: const Text(
+                    'Reintentar',
                     style: TextStyle(color: Colors.white),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -100,18 +98,11 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.event_busy,
-                    size: 64,
-                    color: Colors.grey.shade400,
-                  ),
+                  Icon(Icons.event_busy, size: 64, color: Colors.grey.shade400),
                   const SizedBox(height: 16),
                   Text(
                     'No tienes eventos creados',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
@@ -121,7 +112,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blue.shade700,
                     ),
-                    child: const Text('Crear Evento'),
+                    child: const Text('Crear Evento', style: TextStyle(color: Colors.white),),
                   ),
                 ],
               ),
@@ -129,12 +120,12 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
           }
 
           return RefreshIndicator(
-              onRefresh: () async {
-                final auth = context.read<AuthProvider>().currentUser;
-                if (auth != null) {
-                  await eventProvider.fetchUserEvents(auth.uid);
-                }
-              },
+            onRefresh: () async {
+              final auth = context.read<AuthProvider>().currentUser;
+              if (auth != null) {
+                await eventProvider.fetchUserEvents(auth.uid);
+              }
+            },
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               child: Padding(
@@ -142,10 +133,9 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                 child: Column(
                   children: [
                     ...eventProvider.userEvents.map(
-                          (event) => Padding(
+                      (event) => Padding(
                         padding: const EdgeInsets.only(bottom: 16.0),
-                        child:
-                        Stack(
+                        child: Stack(
                           children: [
                             EventCard(
                               event: event,
@@ -162,7 +152,10 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                                 top: 8,
                                 left: 8,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.orange.shade100,
                                     borderRadius: BorderRadius.circular(20),
@@ -182,7 +175,10 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                                 top: 8,
                                 left: 8,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.red.shade100,
                                     borderRadius: BorderRadius.circular(20),
@@ -202,15 +198,21 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                               right: 8,
                               child: PopupMenuButton(
                                 itemBuilder: (context) {
-                                  final isRejected = event.estadoModeracion == 'rechazado';
-                                  
+                                  final isRejected =
+                                      event.estadoModeracion == 'rechazado';
+                                  final isCancelled =
+                                      event.estado == 'cancelado';
+                                  final canDelete = isRejected || isCancelled;
+
                                   return [
-                                    if (!isRejected) ...[
+                                    if (!canDelete) ...[
                                       PopupMenuItem(
                                         child: const Text('Editar'),
                                         onTap: () {
                                           Future.microtask(() {
-                                            context.push('/edit-event/${event.id}');
+                                            context.push(
+                                              '/edit-event/${event.id}',
+                                            );
                                           });
                                         },
                                       ),
@@ -218,7 +220,9 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                                         child: const Text('Ver Asistentes'),
                                         onTap: () {
                                           Future.microtask(() {
-                                            context.push('/event-attendees/${event.id}');
+                                            context.push(
+                                              '/event-attendees/${event.id}',
+                                            );
                                           });
                                         },
                                       ),
@@ -226,24 +230,43 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                                         child: const Text('Cancelar Evento'),
                                         onTap: () {
                                           Future.microtask(() {
-                                            _showCancelDialog(context, event.id);
+                                            _showCancelDialog(
+                                              context,
+                                              event.id,
+                                            );
                                           });
                                         },
                                       ),
                                     ],
-                                    // Opción de eliminar solo para eventos rechazados
-                                    if (isRejected)
+                                    // Opción de eliminar para eventos rechazados O cancelados
+                                    if (canDelete)
                                       PopupMenuItem(
                                         child: const Row(
                                           children: [
-                                            Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                                            Icon(
+                                              Icons.delete_outline,
+                                              color: Colors.red,
+                                              size: 20,
+                                            ),
                                             SizedBox(width: 8),
-                                            Text('Eliminar', style: TextStyle(color: Colors.red)),
+                                            Text(
+                                              'Eliminar',
+                                              style: TextStyle(
+                                                color: Colors.red,
+                                              ),
+                                            ),
                                           ],
                                         ),
                                         onTap: () {
                                           Future.microtask(() {
-                                            _showDeleteDialog(context, event.id, event.motivoRechazo);
+                                            _showDeleteDialog(
+                                              context,
+                                              event.id,
+                                              isRejected
+                                                  ? event.motivoRechazo
+                                                  : null,
+                                              isCancelled,
+                                            );
                                           });
                                         },
                                       ),
@@ -260,7 +283,6 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
                                   ),
                                 ),
                               ),
-
                             ),
                           ],
                         ),
@@ -285,7 +307,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
           title: const Text('Cancelar Evento'),
           content: const Text(
             '¿Estás seguro de que deseas cancelar este evento? '
-                'Los estudiantes ya no podrán registrarse.',
+            'Los estudiantes ya no podrán registrarse.',
           ),
           actions: [
             TextButton(
@@ -334,20 +356,32 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
     );
   }
 
-  void _showDeleteDialog(BuildContext context, String eventId, String? motivoRechazo) {
+  void _showDeleteDialog(
+    BuildContext context,
+    String eventId,
+    String? motivoRechazo,
+    bool isCancelled,
+  ) {
+    final String title = isCancelled
+        ? 'Eliminar Evento Cancelado'
+        : 'Eliminar Evento Rechazado';
+    final String message = isCancelled
+        ? '¿Estás seguro de que deseas eliminar este evento cancelado? Esta acción no se puede deshacer.'
+        : '¿Estás seguro de que deseas eliminar este evento? Esta acción no se puede deshacer.';
+
     showDialog(
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
-          title: const Text('Eliminar Evento Rechazado'),
+          title: Text(title),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '¿Estás seguro de que deseas eliminar este evento? Esta acción no se puede deshacer.',
-              ),
-              if (motivoRechazo != null && motivoRechazo.trim().isNotEmpty) ...[
+              Text(message),
+              if (!isCancelled &&
+                  motivoRechazo != null &&
+                  motivoRechazo.trim().isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(8),
@@ -427,5 +461,4 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
       },
     );
   }
-
 }

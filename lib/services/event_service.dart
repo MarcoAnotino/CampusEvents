@@ -106,10 +106,10 @@ class EventService {
   // Filtrar eventos por categoría (respetando campus)
   // =========================
   Future<List<Event>> filterByCategory(
-      String categoria, {
-        String? institucion,
-        String? escuela,
-      }) async {
+    String categoria, {
+    String? institucion,
+    String? escuela,
+  }) async {
     try {
       Query<Map<String, dynamic>> query = _firestore
           .collection('events')
@@ -138,11 +138,11 @@ class EventService {
   // Filtrar eventos por rango de fechas
   // =========================
   Future<List<Event>> filterByDateRange(
-      DateTime startDate,
-      DateTime endDate, {
-        String? institucion,
-        String? escuela,
-      }) async {
+    DateTime startDate,
+    DateTime endDate, {
+    String? institucion,
+    String? escuela,
+  }) async {
     try {
       Query<Map<String, dynamic>> query = _firestore
           .collection('events')
@@ -183,9 +183,8 @@ class EventService {
 
       return snapshot.docs
           .map(
-            (doc) =>
-            Event.fromJson(doc.data() as Map<String, dynamic>, doc.id),
-      )
+            (doc) => Event.fromJson(doc.data() as Map<String, dynamic>, doc.id),
+          )
           .toList();
     } catch (e) {
       throw Exception('Error al obtener eventos del usuario: $e');
@@ -196,16 +195,16 @@ class EventService {
   // Actualizar evento
   // =========================
   Future<void> updateEvent(
-      String eventId, {
-        required String titulo,
-        required String descripcion,
-        required DateTime fecha,
-        required String hora,
-        String? horaFin,
-        required String ubicacion,
-        required int capacidad,
-        String? imagen,
-      }) async {
+    String eventId, {
+    required String titulo,
+    required String descripcion,
+    required DateTime fecha,
+    required String hora,
+    String? horaFin,
+    required String ubicacion,
+    required int capacidad,
+    String? imagen,
+  }) async {
     try {
       final now = DateTime.now();
 
@@ -357,7 +356,7 @@ class EventService {
   }
 
   // =========================
-  // Eliminar evento (solo para eventos rechazados)
+  // Eliminar evento (solo para eventos rechazados o cancelados)
   // =========================
   Future<void> deleteEvent(String eventId) async {
     try {
@@ -381,9 +380,41 @@ class EventService {
       // Ejecutar todas las eliminaciones
       await batch.commit();
 
-      print('Evento $eventId y ${registrationsSnapshot.size} registros eliminados');
+      print(
+        'Evento $eventId y ${registrationsSnapshot.size} registros eliminados',
+      );
     } catch (e) {
       throw Exception('Error al eliminar evento: $e');
+    }
+  }
+
+  // =========================
+  // Obtener TODOS los eventos para admin (sin filtrar por estado de moderación)
+  // =========================
+  Future<List<Event>> getAllEventsForAdmin({
+    String? institucion,
+    String? escuela,
+  }) async {
+    try {
+      Query<Map<String, dynamic>> query = _firestore.collection('events');
+
+      // Solo filtrar por institución y escuela, NO por aprobado ni estadoModeracion
+      if (institucion != null) {
+        query = query.where('institucion', isEqualTo: institucion);
+      }
+      if (escuela != null) {
+        query = query.where('escuela', isEqualTo: escuela);
+      }
+
+      query = query.orderBy('createdAt', descending: true);
+
+      final snapshot = await query.get();
+
+      return snapshot.docs
+          .map((doc) => Event.fromJson(doc.data(), doc.id))
+          .toList();
+    } catch (e) {
+      throw Exception('Error al obtener todos los eventos para admin: $e');
     }
   }
 }

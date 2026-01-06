@@ -30,13 +30,15 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<bool> hasRealInternet() async {
     try {
-      final result = await InternetAddress.lookup('google.com')
-        .timeout(const Duration(seconds: 3));
+      final result = await InternetAddress.lookup(
+        'google.com',
+      ).timeout(const Duration(seconds: 3));
       return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
     } catch (_) {
       return false;
     }
   }
+
   Future<void> _checkAutoLogin() async {
     setState(() {
       _isLoading = true;
@@ -74,16 +76,22 @@ class _SplashScreenState extends State<SplashScreen> {
 
     try {
       // IMPORTANTÍSIMO: pon timeout para que no se quede colgado
-      final hasSession = await authProvider
-          .checkAutoLogin()
-          .timeout(const Duration(seconds: 8));
+      final status = await authProvider.checkAutoLogin().timeout(
+        const Duration(seconds: 8),
+      );
 
       if (!mounted) return;
 
-      if (hasSession) {
-        context.go('/home');
-      } else {
-        context.go('/login');
+      switch (status) {
+        case AuthStatus.success:
+          context.go('/home');
+          break;
+        case AuthStatus.verificationNeeded:
+          context.go('/verify-email');
+          break;
+        default:
+          context.go('/login');
+          break;
       }
     } catch (e) {
       if (!mounted) return;
@@ -95,7 +103,6 @@ class _SplashScreenState extends State<SplashScreen> {
     }
   }
 
-
   Future<void> _retry() async {
     setState(() => _isRetrying = true);
     try {
@@ -104,7 +111,6 @@ class _SplashScreenState extends State<SplashScreen> {
       if (mounted) setState(() => _isRetrying = false);
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +130,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              
+
               if (_isLoading && !_hasError)
                 // Indicador de carga
                 const Column(
@@ -133,10 +139,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     SizedBox(height: 16),
                     Text(
                       'Verificando sesión...',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey,
-                      ),
+                      style: TextStyle(fontSize: 14, color: Colors.grey),
                     ),
                   ],
                 )
@@ -144,11 +147,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 // Error y botón de reintentar
                 Column(
                   children: [
-                    Icon(
-                      Icons.wifi_off,
-                      size: 64,
-                      color: Colors.red.shade400,
-                    ),
+                    Icon(Icons.wifi_off, size: 64, color: Colors.red.shade400),
                     const SizedBox(height: 16),
                     Text(
                       _errorMessage ?? 'Error de conexión',
@@ -177,7 +176,9 @@ class _SplashScreenState extends State<SplashScreen> {
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
                               ),
                             )
                           : const Icon(Icons.refresh, color: Colors.white),
